@@ -89,12 +89,13 @@ export function EditSeatDialog({ seat, onClose }: { seat: Seat | null; onClose: 
 
   return (
     <Dialog open={!!seat} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Edit seat</DialogTitle>
           <DialogDescription className="font-mono text-xs">{seat?.model}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        {/* Scrolls on its own so the footer (Save) stays in view. */}
+        <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto p-1">
           <div className="space-y-1.5">
             <Label htmlFor="edit-name">Display name</Label>
             <Input

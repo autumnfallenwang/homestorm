@@ -155,7 +155,7 @@ export function AddSeatDialog({ compact = false }: { compact?: boolean }) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-lg">
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add a seat</DialogTitle>
           <DialogDescription>
@@ -243,7 +243,8 @@ export function AddSeatDialog({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          // Scrolls on its own so the footer (Add seat) stays in view.
+          <div className="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto p-1">
             <div className="flex items-center gap-2 rounded-lg border p-2.5">
               <SeatAvatar name={name || prettyModelName(picked.id)} source={picked.ownedBy} />
               <div className="min-w-0 flex-1">
