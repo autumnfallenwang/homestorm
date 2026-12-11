@@ -41,8 +41,8 @@ export async function requestLogger(c: Context, next: Next) {
       method: c.req.method,
       path: c.req.path,
       status,
-      // Set by middleware/auth.ts once the request is authorised.
-      ...(c.get("user") ? { user_id: (c.get("user") as { id: string }).id } : {}),
+      // Set by the portal check once the request is let in (app.ts).
+      ...(c.get("person") ? { person_id: (c.get("person") as { id: string }).id } : {}),
       latency_ms: Date.now() - start,
       ...(status >= 500 && c.error ? { err: c.error } : {}),
     },

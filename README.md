@@ -36,7 +36,10 @@ pnpm --filter @homestorm/api db:migrate
 pnpm dev                                   # web on http://localhost:3000, API on :3001
 ```
 
-On first run, open the web app and create the admin login.
+**Sign-in is homeportal's** (ADR 0022). Run the portal from its repo with `docker compose -f deploy/compose.yaml up -d`
+(web on :52100, API on :52101), create its admin, change homestorm's address under Apps to `http://localhost:3000`, and
+give yourself access. The `.env.example` already points the API at it. Cookies ignore the port, so the portal's
+localhost cookie reaches homestorm's API.
 
 - `pnpm test:fast`: unit tests, no database or llmgw needed.
 - `pnpm test`: adds integration tests against `homestorm_test` (created automatically; never the dev database).
@@ -53,17 +56,20 @@ Argo CD Application in `arch-infra` (`apps/homestorm.yaml`; review copy in `depl
   bumped in arch-infra. The bump uses the `ARCH_INFRA_TOKEN` repo secret, the same token the other home apps use (a
   fine-grained token that can push to arch-infra). The workflow also takes an `ARCH_INFRA_DEPLOY_KEY` (a deploy key on
   arch-infra) instead. Without either, the job skips with a warning and tags are bumped by hand.
-- **Secrets** (`homestorm-secrets`: `DATABASE_URL`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`) are created
-  out-of-band: `HOMESTORM_SECRET_ENV=private/cluster-secrets.env bash scripts/create-cluster-secret.sh`. The file is
-  gitignored; the template is `deploy/cluster-secrets.env.example`.
-- **First run:** open the web app and create the admin at once (ADR 0011).
+- **Secrets** (`homestorm-secrets`: `DATABASE_URL`, `POSTGRES_PASSWORD`, and `HOMEPORTAL_APP_SECRET` from the portal's
+  Admin → Apps) are created out-of-band:
+  `HOMESTORM_SECRET_ENV=private/cluster-secrets.env bash scripts/create-cluster-secret.sh`. The file is gitignored; the
+  template is `deploy/cluster-secrets.env.example`.
+- **Who can use it:** homeportal decides (ADR 0022): homestorm access on or off, no roles. Each person sees only their
+  own meetings; a portal admin can't see anyone else's.
+- **Someone loses access:** once an hour the API asks the portal who has access. An owner missing for 7 days loses
+  their meetings (`owner.missing`, then `owner.meetings_deleted` in the logs). A paused person keeps theirs. Without
+  `HOMEPORTAL_APP_SECRET` nothing is ever deleted (`owners.sweep_off` at start).
 - **Backups:** a CronJob dumps the database every night at 03:30 (New York) into the `homestorm-backup` volume and
   keeps the newest 14. It's the same disk as the database, so copy one elsewhere for a lost disk.
   `scripts/backup.sh list | now | fetch <name> | restore <file>`; logs: `{namespace="homestorm"} | json | event=~"backup.*"`.
-- **Your name, email, password and the app's look:** Settings, from the profile menu at the bottom of the meetings
-  list.
-- **Forgotten password:**
-  `kubectl -n homestorm exec deploy/homestorm-api -- node --import tsx src/scripts/reset-password.ts <email>`.
+- **Your name, email and password:** in the portal; sign out there too. **The app's look:** Settings, from the profile
+  menu at the bottom of the meetings list.
 - **Logs:** `{namespace="homestorm"} | json`. One request and every seat turn it started:
   `{namespace="homestorm"} | json | req_id="<id>"`.
 - **Local check of the production images:** `docker compose -f deploy/compose.yaml up --build` (web on :52000).
@@ -99,14 +105,15 @@ Account-specific details (plans, balances, how llmgw signs in to each provider) 
 | [0008](docs/adr/0008-name-homestorm.md) | The app is called homestorm |
 | [0009](docs/adr/0009-first-version-scope.md) | First-version scope; tracing saves what llmgw returns, plus a token estimate |
 | [0010](docs/adr/0010-rounds-run-on-the-server.md) | Rounds run on the server; one live stream per meeting; one API instance |
-| [0011](docs/adr/0011-one-admin-login.md) | One admin login with Better Auth, created at first-run setup |
+| [0011](docs/adr/0011-one-admin-login.md) | One admin login with Better Auth, created at first-run setup (replaced by 0022) |
 | [0012](docs/adr/0012-long-meetings-answer-length-effort.md) | Long meetings trimmed per seat; Concise / Detailed; per-seat thinking effort |
 | [0013](docs/adr/0013-intro-and-floor-note-templates.md) | Intro and floor-note templates fixed in code |
 | [0014](docs/adr/0014-tools-through-mcpgw.md) | Tools (web search and page reading) come from mcpgw, the tool gateway; homestorm runs the tool loop, and enforces which URLs a seat may read |
 | [0015](docs/adr/0015-meeting-brief-and-full-context-policy.md) | A meeting brief every seat always sees; when a view is full, keep the start, the latest posted wrap-up and the newest turns |
 | [0016](docs/adr/0016-attachments-images-and-text-files.md) | Images and text files on messages and the brief: thumbnails, a full-size viewer, inline text files, image tokens in budgets |
 | [0017](docs/adr/0017-web-tools-room-rule.md) | Web tools are a room rule each seat can override; the chair's "Search the web" is removed |
-| [0018](docs/adr/0018-settings-profile-and-appearance.md) | Settings, after homework's: Profile (name, email, password) and Appearance (palette, light or dark, size, per browser) |
+| [0018](docs/adr/0018-settings-profile-and-appearance.md) | Settings, after homework's: Profile (name, email, password) and Appearance (palette, light or dark, size, per browser); Profile now only shows the portal account (0022) |
 | [0019](docs/adr/0019-pdf-and-word-files-read-in-the-browser.md) | PDF and Word files read into text in the browser, in a Web Worker; the server never parses them |
 | [0020](docs/adr/0020-polls.md) | Polls: every seat answers one question privately in one line (choice, confidence, why), shown as a tally and a table |
 | [0021](docs/adr/0021-python-through-mcpgw-code-run.md) | Python for seats through mcpgw's code_run: a room rule like web tools, on by default; only the tools a seat may use are offered |
+| [0022](docs/adr/0022-sign-in-through-homeportal.md) | Sign in through homeportal; each person sees only their own meetings, which go when their access does |

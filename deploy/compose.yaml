@@ -43,10 +43,12 @@ services:
       - API_PORT=52001
       - DATABASE_URL=postgresql://homestorm:homestorm@localhost:52432/homestorm
       - CORS_ORIGINS=http://localhost:52000
-      # Local smoke-test values only. No COOKIE_DOMAIN: on localhost the
-      # session cookie stays host-only and still reaches both ports.
-      - BETTER_AUTH_SECRET=local-compose-only-not-a-real-secret-0123456789
-      - BETTER_AUTH_URL=http://localhost:52001
+      # Sign-in is homeportal's (ADR 0022): run its deploy/compose.yaml too (web
+      # on 52100, API on 52101) and register homestorm there at
+      # http://localhost:52000. Cookies ignore the port, so the portal's
+      # localhost cookie reaches this API.
+      - HOMEPORTAL_API_URL=http://localhost:52101
+      - HOMEPORTAL_URL=http://localhost:52100
       - LLMGW_URL=http://llmgw.llmgw.svc.cluster.local
       - LOG_LEVEL=info
     logging:

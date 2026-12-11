@@ -16,16 +16,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "reset-password": "tsx --env-file=.env src/scripts/reset-password.ts"
+    "claim-meetings": "tsx --env-file=.env src/scripts/claim-meetings.ts"
   },
   "dependencies": {
+    "@homeportal/client": "https://github.com/autumnfallenwang/homeportal/releases/download/client-v0.1.0/homeportal-client-0.1.0.tgz",
     "@homestorm/shared": "workspace:*",
     "@hono/node-server": "^1.13.7",
     "@modelcontextprotocol/client": "2.4.0",
-    "better-auth": "1.4.19",
     "drizzle-orm": "^0.45.1",
     "hono": "^4.6.14",
-    "hono-rate-limiter": "0.5.3",
     "image-size": "2.0.4",
     "openai": "^7.47.0",
     "pino": "^10.3.1",

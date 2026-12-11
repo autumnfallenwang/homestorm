@@ -8,8 +8,9 @@
 
 # Real secrets live in this Secret, created out-of-band before deploy:
 #   bash scripts/create-cluster-secret.sh   (reads ./cluster-secrets.env)
-# homestorm needs DATABASE_URL + POSTGRES_PASSWORD + BETTER_AUTH_SECRET. It holds no
-# provider keys: every model call goes through llmgw (ADR 0002).
+# homestorm needs DATABASE_URL + POSTGRES_PASSWORD, and HOMEPORTAL_APP_SECRET for the
+# owner sweep (ADR 0022). It holds no provider keys: every model call goes through
+# llmgw (ADR 0002).
 secrets:
   name: homestorm-secrets
 
@@ -36,11 +37,8 @@ api:
   env:
     API_PORT: "52001"
     CORS_ORIGINS: http://homestorm.arch.internal
-    # ★ Required for sign-in to work (ADR 0011). The UI is homestorm.arch.internal
-    # and the API homestorm-api.arch.internal — two hosts — so the session cookie
-    # must be set for the shared parent domain. Without it: sign-in returns 200,
-    # then every request 401s (homeparentcontrol hit exactly this). Same site,
-    # so SameSite=Lax still applies; plain HTTP on the LAN, as the siblings.
+    # The old login's cookie domain, kept for one deploy only (see
+    # deployment-api.yaml): the new image ignores it.
     COOKIE_DOMAIN: .arch.internal
     LOG_LEVEL: info
     # Every model call goes through llmgw (ADR 0002), in-cluster: no ingress hop.
@@ -49,6 +47,13 @@ api:
     MCPGW_URL: http://mcpgw.mcpgw.svc.cluster.local
     # Most tokens one seat's view may use per turn (ADR 0012).
     VIEW_TOKEN_BUDGET: "120000"
+    # People sign in to homeportal (ADR 0022). The API asks it inside the cluster
+    # (the client's default address); the browser goes to its sign-in page. The
+    # portal's cookie is set for .arch.internal, so it reaches this API too.
+    # Once an hour the API asks the portal who still has access; a meeting owner
+    # missing for 7 days loses their meetings. Needs HOMEPORTAL_APP_SECRET.
+    OWNER_SWEEP_MINUTES: "60"
+    OWNER_GRACE_HOURS: "168"
   resources:
     requests:
       cpu: 100m

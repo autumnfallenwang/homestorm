@@ -1,7 +1,8 @@
-// The meeting API. Every route here sits behind the admin session (middleware/auth.ts).
+// The meeting API. Every route here sits behind the portal check (app.ts), and a person sees only their own meetings
+// (ADR 0022): any other meeting is a 404, the same as one that doesn't exist.
 //
 //   GET    /api/models                                 llmgw's chat models for the three sources, with each family's allowance
-//   GET    /api/meetings                               meetings list
+//   GET    /api/meetings                               your meetings
 //   POST   /api/meetings                               create { title, brief? }
 //   GET    /api/meetings/:id                           the whole meeting (MeetingState)
 //   PATCH  /api/meetings/:id                           rename, the room rules: answer length, web tools (a change adds
@@ -21,6 +22,7 @@
 //   POST   /api/meetings/:id/messages/:mid/retry|keep|skip|post
 //   GET    /api/meetings/:id/attachments/:aid          an attachment's bytes (images, text files)
 
+import type { PortalEnv } from "@homeportal/client";
 import {
   AddSeatInput,
   ANSWER_LENGTH_LABEL,
@@ -44,14 +46,13 @@ import {
   WEB_ACCESS_LABEL,
   WrapUpInput,
 } from "@homestorm/shared";
-import { type Context, Hono } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import type { z } from "zod";
 import { type Engine, EngineError } from "../engine/engine.js";
 import type { EventHub } from "../engine/hub.js";
 import { log } from "../lib/logger.js";
-import type { AuthVariables } from "../middleware/auth.js";
 import { exportMarkdown } from "../services/export.js";
 import type { LlmClient } from "../services/llmgw.js";
 import type { ToolClient } from "../services/mcpgw.js";
@@ -68,7 +69,9 @@ export interface MeetingDeps {
   heartbeatMs?: number;
 }
 
-type Ctx = Context<{ Variables: AuthVariables }>;
+type Ctx = Context<PortalEnv>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function parse<T extends z.ZodTypeAny>(c: Ctx, schema: T): Promise<z.output<T> | Response> {
   const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
@@ -99,7 +102,18 @@ const uploadLimit = bodyLimit({
 
 export function meetingRoutes(deps: MeetingDeps) {
   const { engine, store, llm, hub, tools } = deps;
-  const app = new Hono<{ Variables: AuthVariables }>();
+  const app = new Hono<PortalEnv>();
+
+  // Only the owner gets past this, for the meeting and everything under it (ADR 0022). Anyone else's meeting is a
+  // 404, so its existence isn't given away.
+  const ownMeeting: MiddlewareHandler<PortalEnv> = async (c, next) => {
+    const id = c.req.param("id") ?? "";
+    if (!UUID.test(id) || !(await store.ownsMeeting(id, c.get("person").id)))
+      return c.json({ error: "Not found" }, 404);
+    return next();
+  };
+  // Hono's `/*` matches the meeting's own path too.
+  app.use("/meetings/:id/*", ownMeeting);
 
   // ── Models (for the add-seat dialog) ──────────────────────────────────────
   app.get("/models", async (c) => {
@@ -131,12 +145,12 @@ export function meetingRoutes(deps: MeetingDeps) {
   });
 
   // ── Meetings ──────────────────────────────────────────────────────────────
-  app.get("/meetings", async (c) => c.json(await store.listMeetings()));
+  app.get("/meetings", async (c) => c.json(await store.listMeetings(c.get("person").id)));
 
   app.post("/meetings", uploadLimit, async (c) => {
     const input = await parse(c, CreateMeetingInput);
     if (input instanceof Response) return input;
-    const meeting = await store.createMeeting(input.title);
+    const meeting = await store.createMeeting(input.title, c.get("person").id);
     if (input.brief?.trim() || input.briefAttachments.length) {
       try {
         await engine.setBrief(meeting.id, input.brief ?? "", {

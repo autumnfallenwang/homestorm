@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.js";
+import { createApp, portal } from "./app.js";
 import { config } from "./config.js";
 import { closeDb, db } from "./db/index.js";
 import { migrateOnBoot } from "./db/migrate.js";
@@ -9,6 +9,7 @@ import { log } from "./lib/logger.js";
 import { meetingRoutes } from "./routes/meetings.js";
 import { createLlmgwClient } from "./services/llmgw.js";
 import { createMcpgwClient } from "./services/mcpgw.js";
+import { sweepOwners } from "./services/owners.js";
 import { createStore } from "./services/store.js";
 
 // ★ A crash is one JSON line at `fatal`, not a stack printed across dozens of Loki entries. Exit either way: state
@@ -25,11 +26,6 @@ process.on("unhandledRejection", (reason) => {
 
 if (!config.databaseUrl) {
   log.fatal({ event: "config.error" }, "DATABASE_URL is required");
-  process.exit(1);
-}
-// Sessions are signed with it (ADR 0011). Without it Better Auth would use a default secret: refuse to start.
-if (!config.betterAuthSecret) {
-  log.fatal({ event: "config.error" }, "BETTER_AUTH_SECRET is required");
   process.exit(1);
 }
 
@@ -54,6 +50,53 @@ const app = createApp({
   mount: (a) => a.route("/api", meetingRoutes({ engine, store, llm, hub, tools })),
 });
 
+// The owner sweep (ADR 0022): meetings go when their owner loses access. Only with the portal's secret for homestorm;
+// without it nothing is ever deleted. The first run waits a minute, so a restart loop never sweeps.
+const deleteMeeting = async (id: string) => {
+  await engine.stop(id);
+  await engine.waitIdle(id);
+  await store.deleteMeeting(id);
+};
+let sweeping = false;
+async function sweep() {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    const result = await sweepOwners({
+      db,
+      store,
+      family: () => portal.family(),
+      deleteMeeting,
+      graceMs: config.ownerGraceHours * 3_600_000,
+    });
+    log.debug({ event: "owners.swept", ...result }, "owner sweep done");
+  } catch (err) {
+    log.warn({ event: "owners.sweep_failed", err }, "owner sweep skipped: nothing deleted");
+  } finally {
+    sweeping = false;
+  }
+}
+let sweepTimers: NodeJS.Timeout[] = [];
+if (config.homeportalAppSecret) {
+  sweepTimers = [
+    setTimeout(() => void sweep(), 60_000),
+    setInterval(() => void sweep(), config.ownerSweepMinutes * 60_000),
+  ];
+  log.info(
+    {
+      event: "owners.sweep_on",
+      every_minutes: config.ownerSweepMinutes,
+      grace_hours: config.ownerGraceHours,
+    },
+    "meetings of people who lose access are deleted after the grace period",
+  );
+} else {
+  log.warn(
+    { event: "owners.sweep_off" },
+    "HOMEPORTAL_APP_SECRET is unset: meetings of people who lose access are kept",
+  );
+}
+
 const server = serve({ fetch: app.fetch, port: config.apiPort }, (info) => {
   log.info(
     {
@@ -77,6 +120,7 @@ async function shutdown(signal: string) {
   stopping = true;
   log.info({ event: "server.shutdown", signal }, "shutting down");
   setTimeout(() => process.exit(0), 20_000).unref();
+  for (const timer of sweepTimers) clearTimeout(timer);
   server.close();
   engine.stopAll();
   await Promise.race([engine.waitIdle(), new Promise((r) => setTimeout(r, 10_000))]);

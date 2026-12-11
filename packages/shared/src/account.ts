@@ -1,12 +1,9 @@
-// The admin's own login (ADR 0011), changed in Settings → Profile (ADR 0018).
-import { z } from "zod";
+// Who is signed in (ADR 0022). People sign in to homeportal; their name, email and password are changed there.
 
-/** Your name, or the email you sign in with. Better Auth keeps emails in lower case, so this does too. */
-export const UpdateMeInput = z
-  .object({
-    name: z.string().trim().min(1, "Enter a name.").max(80),
-    email: z.string().trim().toLowerCase().email("Enter an email address.").max(254),
-  })
-  .partial()
-  .refine((v) => v.name !== undefined || v.email !== undefined, { message: "Nothing to change." });
-export type UpdateMeInput = z.infer<typeof UpdateMeInput>;
+/** `GET /api/me`. */
+export interface Me {
+  /** `id` is the portal's ID for this person: meetings are kept under it. */
+  user: { id: string; name: string; email: string };
+  /** The portal's web address, for the account menu and Settings → Profile. */
+  portalUrl: string;
+}

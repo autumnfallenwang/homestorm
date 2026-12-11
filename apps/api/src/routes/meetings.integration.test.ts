@@ -9,10 +9,10 @@ import { createStore } from "../services/store.js";
 import { hasTestDb, truncateAll } from "../test/db.js";
 import { FakeLlm } from "../test/fake-llm.js";
 import { FakeTools } from "../test/fake-tools.js";
-import { asAdmin, asNobody } from "../test/sessions.js";
+import { ALEX, as, asNobody, SAM } from "../test/people.js";
 import { meetingRoutes } from "./meetings.js";
 
-function setup(resolveSession = asAdmin, tools?: FakeTools) {
+function setup(check = as(ALEX), tools?: FakeTools) {
   const store = createStore(db);
   const llm = new FakeLlm();
   const hub = new EventHub();
@@ -25,8 +25,7 @@ function setup(resolveSession = asAdmin, tools?: FakeTools) {
     flushIntervalMs: 0,
   });
   const app = createApp({
-    resolveSession,
-    rateLimit: false,
+    check,
     mount: (a) =>
       a.route("/api", meetingRoutes({ engine, store, llm, hub, tools, heartbeatMs: 50 })),
   });
@@ -83,6 +82,68 @@ describe.skipIf(!hasTestDb)("meeting API (integration)", () => {
     const { call } = setup(asNobody);
     expect((await call("GET", "/api/meetings")).status).toBe(401);
     expect((await call("GET", "/api/models")).status).toBe(401);
+  });
+
+  it("shows each person only their own meetings, and nobody else's by any route", async () => {
+    const alex = setup(as(ALEX));
+    const sam = setup(as(SAM));
+    const id = (await alex.call("POST", "/api/meetings", { title: "Alex's plans" })).body
+      .id as string;
+    const seatId = (await alex.call("POST", `/api/meetings/${id}/seats`, { model: "gpt-6-luna" }))
+      .body.id as string;
+    await alex.call("POST", `/api/meetings/${id}/actions`, {
+      text: "Hello",
+      mode: "blind",
+      targets: "everyone",
+    });
+    await alex.engine.waitIdle(id);
+    const mid = ((await alex.call("GET", `/api/meetings/${id}`)).body as MeetingState).messages[0]
+      ?.id as string;
+    const samsOwn = (await sam.call("POST", "/api/meetings", { title: "Sam's" })).body.id;
+
+    const list = (who: typeof alex) =>
+      who.call("GET", "/api/meetings").then((r) => (r.body as MeetingSummary[]).map((m) => m.id));
+    expect(await list(alex)).toEqual([id]);
+    expect(await list(sam)).toEqual([samsOwn]);
+
+    const m = `/api/meetings/${id}`;
+    const routes: Array<[string, string, unknown?]> = [
+      ["GET", m],
+      ["PATCH", m, { title: "Mine now" }],
+      ["DELETE", m],
+      ["PUT", `${m}/brief`, { content: "Sam's brief" }],
+      ["GET", `${m}/events`],
+      ["GET", `${m}/export.md`],
+      ["GET", `${m}/limits`],
+      ["GET", `${m}/attachments/00000000-0000-4000-8000-000000000001`],
+      ["POST", `${m}/seats`, { model: "claude-opus-5-5" }],
+      ["PATCH", `${m}/seats/${seatId}`, { displayName: "Renamed" }],
+      ["POST", `${m}/seats/${seatId}/move`, { direction: "up" }],
+      ["DELETE", `${m}/seats/${seatId}`],
+      ["POST", `${m}/actions`, { text: "Hi", mode: "blind", targets: "everyone" }],
+      ["POST", `${m}/poll`, { question: "Yes?", options: ["Yes", "No"] }],
+      ["POST", `${m}/wrap-up`, { seatId, kind: "summary", post: true }],
+      ["POST", `${m}/stop`, {}],
+      ...(["retry", "keep", "skip", "post"] as const).map((action): [string, string, unknown] => [
+        "POST",
+        `${m}/messages/${mid}/${action}`,
+        {},
+      ]),
+    ];
+    for (const [method, path, body] of routes) {
+      const res = await sam.call(method, path, body);
+      expect({ method, path, status: res.status }).toEqual({ method, path, status: 404 });
+    }
+
+    // Untouched by any of that.
+    const after = (await alex.call("GET", m)).body as MeetingState;
+    expect(after.meeting.title).toBe("Alex's plans");
+    expect(after.seats.map((s) => s.displayName)).toEqual(["GPT-6 Luna"]);
+    expect(after.rounds).toHaveLength(1);
+
+    // An ID that isn't one is the same 404, not a database error.
+    expect((await alex.call("GET", "/api/meetings/not-a-meeting")).status).toBe(404);
+    expect((await alex.call("GET", "/api/meetings/not-a-meeting/events")).status).toBe(404);
   });
 
   it("creates a meeting, adds seats from llmgw's models and runs a blind round", async () => {
@@ -445,7 +506,7 @@ describe.skipIf(!hasTestDb)("meeting API (integration)", () => {
   });
 
   it("has a Python room rule that seats follow unless they have their own, and records each change (ADR 0021)", async () => {
-    const { call } = setup(asAdmin, new FakeTools());
+    const { call } = setup(as(ALEX), new FakeTools());
     const models = (await call("GET", "/api/models")).body;
     expect(models).toMatchObject({ webTools: true, codeRun: true });
 
@@ -475,7 +536,7 @@ describe.skipIf(!hasTestDb)("meeting API (integration)", () => {
   });
 
   it("exports the Python a seat ran and what it printed", async () => {
-    const { call, engine, llm } = setup(asAdmin, new FakeTools());
+    const { call, engine, llm } = setup(as(ALEX), new FakeTools());
     llm.on(
       "gpt-6-luna",
       {

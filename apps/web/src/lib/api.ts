@@ -1,9 +1,11 @@
-// HTTP client for the homestorm API. Every call sends the session cookie.
+// HTTP client for the homestorm API. Every call sends the portal's cookie (ADR 0022), and a call the portal refuses
+// leaves for its sign-in or the "no access" screen (lib/portal.ts).
 
 import type {
   AddSeatInput,
   AttachmentInput,
   Limits,
+  Me,
   Meeting,
   MeetingState,
   MeetingSummary,
@@ -18,6 +20,7 @@ import type {
   UpdateSeatInput,
   WrapUpInput,
 } from "@homestorm/shared";
+import { leaveFor, type Refusal, refusalOf } from "./portal";
 
 /** The API's base URL: baked at build time for the browser (NEXT_PUBLIC_API_URL), local dev otherwise. */
 export function apiBaseUrl(): string {
@@ -50,6 +53,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     | (T & { error?: string; message?: string })
     | null;
   if (!res.ok) {
+    const refusal = refusalOf(res.status, parsed);
+    if (refusal && typeof window !== "undefined") leaveFor(refusal);
     throw new ApiError(
       res.status,
       parsed?.error ?? parsed?.message ?? `Request failed (${res.status})`,
@@ -67,6 +72,21 @@ export interface ModelsResponse {
   webTools: boolean;
   /** mcpgw offers code_run, so seats can be given Python (ADR 0021). */
   codeRun: boolean;
+}
+
+export type Session = { status: "ok"; me: Me } | { status: "refused"; refusal: Refusal };
+
+/**
+ * Who is signed in, or the portal's refusal, without leaving the page: the session gate decides. Throws when the API
+ * or the portal doesn't answer (`ApiError` 503 for the portal), and the gate asks again.
+ */
+export async function getSession(): Promise<Session> {
+  const res = await fetch(`${apiBaseUrl()}/api/me`, { credentials: "include", cache: "no-store" });
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (res.ok) return { status: "ok", me: body as Me };
+  const refusal = refusalOf(res.status, body);
+  if (refusal) return { status: "refused", refusal };
+  throw new ApiError(res.status, body?.error ?? `Request failed (${res.status})`);
 }
 
 export const api = {

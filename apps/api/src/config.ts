@@ -18,17 +18,11 @@ export const config = {
   /** Most tokens one seat's view may use per turn (ADR 0012). */
   viewTokenBudget: Number(process.env.VIEW_TOKEN_BUDGET ?? 120_000),
   /**
-   * Better Auth's signing secret (ADR 0011). Required: index.ts refuses to start without it. Tests get a fixed one.
+   * The portal's secret for homestorm (ADR 0022), from Admin → Apps. With it, the API asks the portal every
+   * `ownerSweepMinutes` who still has access, and deletes the meetings of anyone missing for `ownerGraceHours`.
+   * Unset, nothing is ever deleted. Sign-in doesn't need it.
    */
-  betterAuthSecret:
-    process.env.BETTER_AUTH_SECRET ??
-    (process.env.NODE_ENV === "test" ? "test-only-better-auth-secret-0123456789" : undefined),
-  /** This API's own public URL: Better Auth's baseURL. */
-  betterAuthUrl: process.env.BETTER_AUTH_URL ?? `http://localhost:${process.env.API_PORT ?? 3001}`,
-  /**
-   * Cookie domain shared by the web and API hosts in the cluster (`.arch.internal`): the UI and the API are two
-   * hosts, so a host-only cookie would never travel with the UI's requests ("sign-in 200, then 401 on everything").
-   * ⚠️ Must stay UNSET locally: a `.arch.internal` cookie is invalid on localhost and silently dropped.
-   */
-  cookieDomain: process.env.COOKIE_DOMAIN?.trim() || undefined,
+  homeportalAppSecret: process.env.HOMEPORTAL_APP_SECRET?.trim() || null,
+  ownerSweepMinutes: Number(process.env.OWNER_SWEEP_MINUTES ?? 60),
+  ownerGraceHours: Number(process.env.OWNER_GRACE_HOURS ?? 24 * 7),
 } as const;

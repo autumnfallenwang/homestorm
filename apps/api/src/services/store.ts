@@ -23,7 +23,7 @@ import type {
   WebAccess,
   WrapKind,
 } from "@homestorm/shared";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/index.js";
 import { attachments, meetings, messages, rounds, seats } from "../db/schema.js";
 
@@ -158,7 +158,8 @@ export function toMessage(r: MessageRow, files: AttachmentMeta[] = []): Message 
 export function createStore(db: Database) {
   return {
     // ── Meetings ──────────────────────────────────────────────────────────
-    async listMeetings(): Promise<MeetingSummary[]> {
+    /** One person's meetings, most recently active first (ADR 0022). */
+    async listMeetings(ownerId: string): Promise<MeetingSummary[]> {
       // ⚠️ The subqueries name "meetings"."id" literally: drizzle renders ${meetings.id} unqualified inside
       // sql``, which then binds to the subquery's own table (seats.id) and every count came back 0.
       const rows = await db
@@ -172,6 +173,7 @@ export function createStore(db: Database) {
           postedWrapUp: sql<WrapKind | null>`(SELECT m.wrap_kind FROM messages m WHERE m.meeting_id = "meetings"."id" AND m.wrap_kind IS NOT NULL AND m.status = 'done' AND NOT m.hidden_from_seats ORDER BY m.seq DESC LIMIT 1)`,
         })
         .from(meetings)
+        .where(eq(meetings.ownerId, ownerId))
         .orderBy(desc(meetings.updatedAt));
       return rows.map((r) => ({
         ...r,
@@ -180,9 +182,35 @@ export function createStore(db: Database) {
       }));
     },
 
-    async createMeeting(title: string): Promise<Meeting> {
-      const [row] = await db.insert(meetings).values({ title }).returning();
+    async createMeeting(title: string, ownerId: string): Promise<Meeting> {
+      const [row] = await db.insert(meetings).values({ title, ownerId }).returning();
       return toMeeting(row as MeetingRow);
+    },
+
+    /** Is this meeting theirs? False for any other person's, and for one that doesn't exist (ADR 0022). */
+    async ownsMeeting(id: string, ownerId: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: meetings.id })
+        .from(meetings)
+        .where(and(eq(meetings.id, id), eq(meetings.ownerId, ownerId)));
+      return !!row;
+    },
+
+    /** Everyone who owns a meeting, for the owner sweep. */
+    async meetingOwners(): Promise<string[]> {
+      const rows = await db
+        .selectDistinct({ ownerId: meetings.ownerId })
+        .from(meetings)
+        .where(isNotNull(meetings.ownerId));
+      return rows.map((r) => r.ownerId as string);
+    },
+
+    async meetingIdsOf(ownerId: string): Promise<string[]> {
+      const rows = await db
+        .select({ id: meetings.id })
+        .from(meetings)
+        .where(eq(meetings.ownerId, ownerId));
+      return rows.map((r) => r.id);
     },
 
     async getMeeting(id: string): Promise<Meeting | null> {

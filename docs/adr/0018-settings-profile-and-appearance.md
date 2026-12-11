@@ -1,6 +1,7 @@
 # 0018: Settings, with Profile and Appearance
 
-- **Status:** accepted, built 2026-11-08
+- **Status:** accepted, built 2026-11-08. Profile changed by [0022](0022-sign-in-through-homeportal.md) on 2026-12-11: it
+  only shows the portal account; name, email and password are changed in the portal
 - **Date:** 2026-11-08
 
 ## Context

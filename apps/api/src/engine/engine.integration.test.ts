@@ -8,6 +8,7 @@ import { createStore } from "../services/store.js";
 import { hasTestDb, truncateAll } from "../test/db.js";
 import { FakeLlm, LlmError } from "../test/fake-llm.js";
 import { FakeTools, SEARCH_URLS } from "../test/fake-tools.js";
+import { ALEX } from "../test/people.js";
 import { Engine, EngineError } from "./engine.js";
 import { EventHub } from "./hub.js";
 import { ALREADY_DONE } from "./tools.js";
@@ -39,7 +40,7 @@ async function world(): Promise<World> {
     flushIntervalMs: 0,
   });
   // Python is on by default (ADR 0021); off here, so the web tests below see only the web tools. Its own tests turn it on.
-  const meeting = (await store.updateMeeting((await store.createMeeting("Caching")).id, {
+  const meeting = (await store.updateMeeting((await store.createMeeting("Caching", ALEX.id)).id, {
     codeAccess: "off",
   })) as Meeting;
   const add = (model: string, ownedBy: Seat["ownedBy"], displayName: string) =>

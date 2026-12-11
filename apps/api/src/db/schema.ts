@@ -75,12 +75,25 @@ export const verifications = pgTable("verifications", {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
+// ── Owners who lost access (ADR 0022) ────────────────────────────────────────
+
+/**
+ * A meeting owner the portal no longer lists for homestorm, and since when. Their meetings are deleted once they have
+ * been missing for the grace period; a person who comes back is taken off the list.
+ */
+export const missingOwners = pgTable("missing_owners", {
+  personId: uuid().primaryKey(),
+  missingSince: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 // ── Meetings ─────────────────────────────────────────────────────────────────
 
 export const meetings = pgTable(
   "meetings",
   {
     id: uuid().primaryKey().defaultRandom(),
+    // The portal person who made it (ADR 0022). Only they see it. No foreign key: people live in the portal.
+    ownerId: uuid(),
     title: text().notNull(),
     // Room rule: how long answers should be (ADR 0012). Blind or in turn is chosen per message, in the message box.
     answerLength: text().notNull().default("concise"),
@@ -95,6 +108,7 @@ export const meetings = pgTable(
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("meetings_owner_idx").on(t.ownerId, t.updatedAt),
     check("meetings_answer_length_valid", sql`${t.answerLength} IN ('concise', 'detailed')`),
     check("meetings_web_access_valid", sql`${t.webAccess} IN ('off', 'on', 'must')`),
     check("meetings_code_access_valid", sql`${t.codeAccess} IN ('off', 'on')`),

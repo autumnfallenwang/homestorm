@@ -9,7 +9,7 @@ export default function ProfilePage() {
     <>
       <SettingsHeading
         title="Profile"
-        description="Your name, the email you sign in with, and your password."
+        description="Who you are in homeportal, where you sign in to every home app."
       />
       <ProfileSettings />
     </>

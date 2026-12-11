@@ -1,36 +1,41 @@
-import { UpdateMeInput } from "@homestorm/shared";
-import { count, eq } from "drizzle-orm";
-import { Hono } from "hono";
+// The HTTP app. Who may call what (ADR 0022):
+//
+//   open     /health
+//   portal   every /api/* route, the live stream included: a person signed in to homeportal with access to homestorm
+//
+// Which meetings a person may open is decided in routes/meetings.ts: only their own.
+
+import { createPortalClient, type PortalEnv, portalAuth } from "@homeportal/client";
+import type { Me } from "@homestorm/shared";
+import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
-import { auth } from "./auth.js";
 import { config } from "./config.js";
-import { db } from "./db/index.js";
-import { users } from "./db/schema.js";
-import { log } from "./lib/logger.js";
-import {
-  type AuthVariables,
-  authorize,
-  authRouteGate,
-  betterAuthSession,
-  publicRateLimiter,
-  type ResolveSession,
-} from "./middleware/auth.js";
+import { log, withLogContext } from "./lib/logger.js";
 import { requestLogger } from "./middleware/logger.js";
 
+/** Asks the portal. Shared by the check on every request and the owner sweep (services/owners.ts). */
+export const portal = createPortalClient({ app: "homestorm" });
+
+/** Signed in to the portal, with access to homestorm. Otherwise 401, 403 or 503, as @homeportal/client answers. */
+export const portalCheck: MiddlewareHandler<PortalEnv> = portalAuth({
+  app: "homestorm",
+  client: portal,
+  onUnavailable: (err) =>
+    log.warn({ event: "portal.unavailable", err }, "the portal couldn't be asked"),
+});
+
 export interface AppOptions {
-  /** How a request becomes a user. Route tests inject a fake so they need no DB. */
-  resolveSession?: ResolveSession;
-  /** Per-IP limits on sign-in and /api/public/*. Off under tests (shared in-memory store). */
-  rateLimit?: boolean;
-  /** Extra routes mounted after authorization (the meeting routes, M5). */
-  mount?: (app: Hono<{ Variables: AuthVariables }>) => void;
+  /** Who is behind a request. Route tests stand in for the portal with a fixed person. */
+  check?: MiddlewareHandler<PortalEnv>;
+  /** Where people change their name, email and password: the portal's web address. */
+  portalUrl?: string;
+  /** Extra routes mounted after the check (the meeting routes). */
+  mount?: (app: Hono<PortalEnv>) => void;
 }
 
 export function createApp(options: AppOptions = {}) {
-  const resolveSession = options.resolveSession ?? betterAuthSession;
-  const rateLimit = options.rateLimit ?? process.env.NODE_ENV !== "test";
-  const app = new Hono<{ Variables: AuthVariables }>();
+  const app = new Hono<PortalEnv>();
 
   // One `http.request` line per request; `req_id` on every line inside it.
   app.use("*", requestLogger);
@@ -41,60 +46,22 @@ export function createApp(options: AppOptions = {}) {
     err instanceof HTTPException ? err.getResponse() : c.json({ error: "internal" }, 500),
   );
 
+  // Before the check, so the browser can read a 401 and send the person to sign in.
   app.use("*", cors({ origin: config.corsOrigins, credentials: true }));
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
-  // ── Login (ADR 0011) ─────────────────────────────────────────────────────
-  if (rateLimit) {
-    app.use("/api/auth/sign-in/*", publicRateLimiter(10));
-    app.use("/api/public/*", publicRateLimiter(60));
-  }
-  app.use("/api/auth/*", authRouteGate);
-  app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+  // Everything under /api/* needs the portal's yes. Every log line after it carries the person.
+  app.use("/api/*", options.check ?? portalCheck);
+  app.use("/api/*", (c, next) => withLogContext({ person_id: c.get("person").id }, next));
 
-  // First run? The sign-in page offers "create the admin" only then.
-  app.get("/api/public/setup-state", async (c) => {
-    const [result] = await db.select({ value: count() }).from(users);
-    return c.json({ needsAdmin: (result?.value ?? 0) === 0 });
-  });
-
-  // Everything under /api/* past this point needs the session.
-  app.use("/api/*", authorize(resolveSession));
-  app.get("/api/me", (c) => c.json({ user: c.get("user") }));
-
-  // Settings → Profile (ADR 0018): the admin's name, or the email they sign in with. The session stays; the new
-  // email works at the next sign-in.
-  app.patch("/api/me", async (c) => {
-    const parsed = UpdateMeInput.safeParse(await c.req.json().catch(() => ({})));
-    if (!parsed.success)
-      return c.json({ error: "Validation failed", details: parsed.error.issues }, 400);
-    const me = c.get("user");
-    const { name, email } = parsed.data;
-    try {
-      const [row] = await db
-        .update(users)
-        .set({
-          ...(name !== undefined ? { name } : {}),
-          ...(email !== undefined && email !== me.email ? { email, emailVerified: false } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, me.id))
-        .returning();
-      if (!row) return c.json({ error: "Not found" }, 404);
-      log.info(
-        { event: "account.updated", fields: Object.keys(parsed.data) },
-        "the admin changed their login",
-      );
-      return c.json({ user: { id: row.id, name: row.name, email: row.email } });
-    } catch (err) {
-      // users.email is unique. One admin makes this rare, but it's a clear answer rather than a 500.
-      // drizzle wraps the driver's error, so the Postgres code may be on its cause.
-      const e = err as { code?: string; cause?: { code?: string } };
-      if ((e.code ?? e.cause?.code) === "23505")
-        return c.json({ error: "Another login already uses that email." }, 409);
-      throw err;
-    }
+  // Who is signed in. Name, email and password are changed in the portal (ADR 0022).
+  app.get("/api/me", (c) => {
+    const { id, name, email } = c.get("person");
+    return c.json({
+      user: { id, name, email },
+      portalUrl: options.portalUrl ?? portal.webUrl,
+    } satisfies Me);
   });
 
   options.mount?.(app);

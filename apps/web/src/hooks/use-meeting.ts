@@ -1,7 +1,6 @@
 "use client";
 
 import type { Limits, MeetingEvent } from "@homestorm/shared";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, type ModelsResponse } from "@/lib/api";
 import { applyEvent, emptyLive, type LiveState } from "@/lib/meeting-state";
@@ -13,7 +12,6 @@ export type Connection = "connecting" | "live" | "reconnecting" | "not-found";
  * chunk beyond what we have means something was missed: reopen the stream for a fresh snapshot.
  */
 export function useMeeting(id: string) {
-  const router = useRouter();
   const liveRef = useRef<LiveState>(emptyLive);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connection, setConnection] = useState<Connection>("connecting");
@@ -51,8 +49,9 @@ export function useMeeting(id: string) {
             retry = setTimeout(open, 1_500);
           },
           (err) => {
-            if (err instanceof ApiError && err.status === 401) router.replace("/sign-in");
-            else if (err instanceof ApiError && err.status === 404) setConnection("not-found");
+            // Signed out or no access: the request is already on its way to the portal (lib/portal.ts).
+            if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return;
+            if (err instanceof ApiError && err.status === 404) setConnection("not-found");
             else retry = setTimeout(open, 3_000);
           },
         );
@@ -64,7 +63,7 @@ export function useMeeting(id: string) {
       clearTimeout(retry);
       es?.close();
     };
-  }, [id, router]);
+  }, [id]);
 
   return { live, connection };
 }

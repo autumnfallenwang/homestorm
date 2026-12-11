@@ -14,8 +14,11 @@
 # Keys required (match the secretKeyRef references in deploy/chart/templates/):
 #   DATABASE_URL       postgres://homestorm:<password>@homestorm-db:5432/homestorm
 #   POSTGRES_PASSWORD  same password as in DATABASE_URL (initdb consumes it)
-#   BETTER_AUTH_SECRET signs login sessions (ADR 0011): `openssl rand -base64 32`;
-#                      changing it signs everyone out
+#
+# Optional:
+#   HOMEPORTAL_APP_SECRET  the portal's secret for homestorm, from the portal's
+#                          Admin → Apps (ADR 0022). Without it the owner sweep is
+#                          off: sign-in works, and no meetings are ever deleted.
 #
 # Sealed Secrets (encrypt at rest in arch-infra) is a planned follow-up — a
 # no-downtime env-source swap once the operator is wired cluster-wide.
@@ -34,7 +37,7 @@ fi
 # ⚠️ `apply` REPLACES the Secret with exactly the keys in the file, so a key
 # missing here would vanish from the cluster and the api pod would fail to
 # start (CreateContainerConfigError). Refuse instead.
-for key in DATABASE_URL POSTGRES_PASSWORD BETTER_AUTH_SECRET; do
+for key in DATABASE_URL POSTGRES_PASSWORD; do
   if ! grep -qE "^${key}=.+" "$ENV_FILE"; then
     echo "ERROR: $ENV_FILE has no value for $key (see deploy/cluster-secrets.env.example)." >&2
     exit 1

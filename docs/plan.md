@@ -43,7 +43,7 @@ Done since v1: web search ([M9](#m9-tools-through-mcpgw-)) and images and text f
 |---|---|---|
 | D1 | v1 scope: as listed above; tracing saves llmgw's usage, cost and `req_id` when llmgw returns them, and an estimate until then | decided: [ADR 0009](adr/0009-first-version-scope.md) |
 | D2 | Rounds run on the server; one live stream (SSE) per meeting; one API instance | decided: [ADR 0010](adr/0010-rounds-run-on-the-server.md) |
-| D3 | Login: Better Auth, one admin created at first-run `/setup` | decided: [ADR 0011](adr/0011-one-admin-login.md) |
+| D3 | Login: Better Auth, one admin created at first-run `/setup`. Since 2026-12-11: sign in through homeportal, each person sees only their own meetings | decided: [ADR 0011](adr/0011-one-admin-login.md), replaced by [ADR 0022](adr/0022-sign-in-through-homeportal.md) |
 | D4 | Long meetings trimmed per seat; *Concise* / *Detailed* answers; per-seat `reasoning_effort`, default `low` | decided: [ADR 0012](adr/0012-long-meetings-answer-length-effort.md) |
 | D5 | Intro and floor-note templates fixed in code, persona appended | decided: [ADR 0013](adr/0013-intro-and-floor-note-templates.md) |
 | D6 | How llmgw signs in to Claude | closed: not a homestorm concern; homestorm only uses llmgw's API |
@@ -209,6 +209,16 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **Appearance, per browser:** homework's palettes (Default, Solarized, Nord, Dracula, High contrast), Light /
   Dark / System, and a size from 75 to 150%. Applied before the first paint, so dark mode doesn't flash white
 - [x] **Deployed** as `539daf2`
+
+### Sign in through homeportal, 2026-12-11 ([ADR 0022](adr/0022-sign-in-through-homeportal.md))
+
+- [x] **The portal's check** on every `/api/*` route; the web goes to the portal's sign-in and back, or shows "No
+  access"
+- [x] **Each person's own meetings:** `meetings.owner_id`; anyone else's meeting is a 404 on every route
+- [x] **The owner sweep:** meetings of someone without access for 7 days are deleted; paused people keep theirs
+- [x] **The old login removed:** Better Auth, setup, sign-in page, reset-password script; Profile shows the portal
+  account
+- [ ] **Deployed,** the existing meetings given to their one user, then `owner_id` required and the old tables dropped
 
 ### Next, in order
 

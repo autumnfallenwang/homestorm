@@ -1,6 +1,6 @@
 # 0011: One admin login with Better Auth
 
-- **Status:** accepted
+- **Status:** superseded by [0022](0022-sign-in-through-homeportal.md) on 2026-12-11: people sign in to homeportal
 - **Date:** 2026-11-02
 
 ## Context

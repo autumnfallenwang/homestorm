@@ -1,61 +1,54 @@
 "use client";
 
+import type { Me } from "@homestorm/shared";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-import { getMe, type Me } from "@/lib/auth-client";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { Logo } from "@/components/shell/logo";
+import { Button } from "@/components/ui/button";
+import { ApiError, getSession } from "@/lib/api";
+import { leaveFor } from "@/lib/portal";
 import { sessionRetryDelay } from "@/lib/session-retry";
 
-const MeContext = createContext<{ me: Me; refresh: () => Promise<void> } | null>(null);
+const MeContext = createContext<Me | null>(null);
 
-/** The signed-in admin, inside a `SessionGate`. */
+/** The signed-in person, inside a `SessionGate`. */
 export function useMe(): Me {
-  const ctx = useContext(MeContext);
-  if (!ctx) throw new Error("useMe() used outside a SessionGate");
-  return ctx.me;
+  const me = useContext(MeContext);
+  if (!me) throw new Error("useMe() used outside a SessionGate");
+  return me;
 }
 
-/** Reads the admin again, after Settings → Profile changes their name or email. */
-export function useRefreshMe(): () => Promise<void> {
-  const ctx = useContext(MeContext);
-  if (!ctx) throw new Error("useRefreshMe() used outside a SessionGate");
-  return ctx.refresh;
-}
+type Gate =
+  | { kind: "checking"; waiting: null | "api" | "portal" }
+  | { kind: "no_access"; portalUrl: string }
+  | { kind: "in"; me: Me };
 
 /**
- * Renders its children only when signed in; otherwise goes to /sign-in. Routing convenience only: the API enforces
- * the session on every route (ADR 0011).
+ * Renders its children only for a person signed in to homeportal with access to homestorm (ADR 0022). Signed out, it
+ * goes to the portal's sign-in, which comes back to this page; without access, it says so. Routing convenience only:
+ * the API asks the portal on every request.
  *
- * Only a 401 means signed out. When the API doesn't answer at all, as for about 15 seconds while a deploy restarts
- * it, the page waits and asks again instead: it used to send every tab that loaded then to the sign-in page, losing
- * its place, though the login was fine.
+ * Only the portal's "signed out" means signed out. When the API or the portal doesn't answer, as for about 15 seconds
+ * while a deploy restarts one, the page waits and asks again instead of losing its place.
  */
 export function SessionGate({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const [me, setMe] = useState<Me | null>(null);
-  const [unreachable, setUnreachable] = useState(false);
+  const [gate, setGate] = useState<Gate>({ kind: "checking", waiting: null });
 
   useEffect(() => {
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const check = async (attempt: number) => {
       try {
-        const result = await getMe();
+        const session = await getSession();
         if (cancelled) return;
-        if (!result) return router.replace("/sign-in");
-        setUnreachable(false);
-        setMe(result);
-      } catch {
+        if (session.status === "ok") return setGate({ kind: "in", me: session.me });
+        if (session.refusal.error === "no_access")
+          return setGate({ kind: "no_access", portalUrl: session.refusal.portalUrl });
+        leaveFor(session.refusal);
+      } catch (err) {
         if (cancelled) return;
-        setUnreachable(true);
+        const portal = err instanceof ApiError && err.status === 503;
+        setGate({ kind: "checking", waiting: portal ? "portal" : "api" });
         retry = setTimeout(() => void check(attempt + 1), sessionRetryDelay(attempt));
       }
     };
@@ -64,30 +57,42 @@ export function SessionGate({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [router]);
+  }, []);
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await getMe();
-      if (result) setMe(result);
-      else router.replace("/sign-in");
-    } catch {
-      // The API didn't answer: keep the admin we know.
-    }
-  }, [router]);
-  const value = useMemo(() => (me ? { me, refresh } : null), [me, refresh]);
+  if (gate.kind === "in")
+    return <MeContext.Provider value={gate.me}>{children}</MeContext.Provider>;
+  if (gate.kind === "no_access") return <NoAccess portalUrl={gate.portalUrl} />;
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2">
+      <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />
+      {gate.waiting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {gate.waiting === "portal"
+            ? "Sign-in isn't answering right now. Trying again…"
+            : "Can't reach homestorm right now. Trying again…"}
+        </p>
+      )}
+    </div>
+  );
+}
 
-  if (!value) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2">
-        <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />
-        {unreachable && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Can't reach homestorm right now. Trying again…
+/** Signed in to the portal, but homestorm isn't one of your apps. */
+function NoAccess({ portalUrl }: { portalUrl: string }) {
+  return (
+    <main className="flex h-full items-center justify-center bg-sidebar px-4">
+      <div className="w-full max-w-sm space-y-5 text-center">
+        <Logo className="mx-auto size-10" />
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">No access to Homestorm</h1>
+          <p className="text-sm text-muted-foreground">
+            You're signed in, but Homestorm isn't one of your apps. A portal admin can give you
+            access.
           </p>
-        )}
+        </div>
+        <Button asChild variant="outline">
+          <a href={portalUrl}>Back to the portal</a>
+        </Button>
       </div>
-    );
-  }
-  return <MeContext.Provider value={value}>{children}</MeContext.Provider>;
+    </main>
+  );
 }

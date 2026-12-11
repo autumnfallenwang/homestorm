@@ -9,13 +9,15 @@ The tables behind a meeting, and how the visibility rule is stored. The schema i
 
 | Table | One row per | Key fields |
 |---|---|---|
-| `meetings` | meeting | `title`; room rules `answer_length` (concise / detailed), `web_access` (off / on / must) and `code_access` (off / on, ADR 0021); `clock` |
+| `meetings` | meeting | `owner_id` (the portal person who made it; only they see it, [ADR 0022](adr/0022-sign-in-through-homeportal.md)); `title`; room rules `answer_length` (concise / detailed), `web_access` (off / on / must) and `code_access` (off / on, ADR 0021); `clock` |
 | `seats` | seat in a meeting | `model` (exact llmgw ID), `owned_by`, `display_name`, `persona`, `position`, `muted`, `reasoning_effort`, `answer_length` (null: follow the room rule), `context_budget` (small / standard / large / full; null is standard), `web_access` (off / on / must; null: follow the room rule), `code_access` (off / on; null: follow the room rule), `removed_at` |
 | `rounds` | time the chair gives the floor | `number`, `mode` (blind / in_turn / single / wrap_up / poll), `seat_ids` in answering order, `prompt_message_id`, `reply_to_id`, `wrap_kind`, `poll` (question and options, ADR 0020), `status` |
 | `messages` | transcript entry | `author_kind` (chair / seat / event / brief / sources), `seat_id`, `round_id`, `content`, `status`, `visible_seq`, `cutoff_seq`, `tool_calls` (what a seat searched and read), tracing fields |
 | `attachments` | image or text file on a chair message or a brief version | `message_id`, `position`, `kind` (image / text), `name`, `mime`, `size_bytes`, `width`, `height`, `text_chars`, `data` (bytea) ([ADR 0016](adr/0016-attachments-images-and-text-files.md)) |
-| `users`, `sessions`, `accounts`, `verifications` | Better Auth | the one admin login ([ADR 0011](adr/0011-one-admin-login.md)) |
+| `missing_owners` | meeting owner the portal no longer lists for homestorm | `person_id`, `missing_since`: their meetings are deleted 7 days after it ([ADR 0022](adr/0022-sign-in-through-homeportal.md)) |
 
+- **People live in homeportal,** not here: `owner_id` has no foreign key. Better Auth's four tables (the one admin
+  login of [ADR 0011](adr/0011-one-admin-login.md)) were dropped on 2026-12-11.
 - **Removed seats are kept** (`removed_at`), so their earlier messages still have a name in every view. They leave
   the roster and are never called again.
 - **Seat names are unique within a meeting,** ignoring case and counting removed seats, because every view tags
