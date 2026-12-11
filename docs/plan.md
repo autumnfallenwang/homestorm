@@ -218,7 +218,8 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **The owner sweep:** meetings of someone without access for 7 days are deleted; paused people keep theirs
 - [x] **The old login removed:** Better Auth, setup, sign-in page, reset-password script; Profile shows the portal
   account
-- [ ] **Deployed,** the existing meetings given to their one user, then `owner_id` required and the old tables dropped
+- [x] **Deployed** as `1c1d8d8`, the existing meetings given to their one user, then `owner_id` required and the old
+  tables dropped as `85c3858`
 
 ### Next, in order
 

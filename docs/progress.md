@@ -4,6 +4,44 @@ A dated log of what was done and decided, newest first. The plan and milestone s
 
 ---
 
+## 2026-12-11
+
+- **Sign in through homeportal; each person sees only their own meetings**
+  ([ADR 0022](adr/0022-sign-in-through-homeportal.md)). homestorm is the second app to move to the portal, after
+  homenews.
+  - **Decided with the user:** no roles and no admin inside homestorm; a portal admin can't see anyone's meetings; no
+    sharing for now; a person's meetings go when their access does (after 7 days, so a slip in Admin can be undone);
+    spending stays shared through llmgw.
+  - **API:** the portal's check on every `/api/*` route, the live stream included. `meetings.owner_id`; the list shows
+    only yours, and every `/api/meetings/:id` route answers 404 for anyone else's (one check for all 20, plus a test
+    that walks every route as another person). The owner sweep runs hourly with the app secret; when the portal can't
+    be asked it changes nothing. Better Auth, setup, `PATCH /api/me`, the reset-password script and the sign-in rate
+    limit are gone.
+  - **Web:** signed out goes to the portal's sign-in and back to the same page; no access shows its own screen; the
+    portal down shows "Sign-in isn't answering" and recovers by itself. The account menu has Settings and Portal;
+    Profile shows the portal account with a link to it.
+  - **Tried on this machine first,** with the portal from its `deploy/compose.yaml` and three throwaway people: the
+    existing dev meetings claimed by email; Alex's meeting link opened by Sam shows "doesn't exist"; Sam's list shows
+    only Sam's; a kid without access sees "No access"; a session cleared mid-use goes to sign-in on the next action and
+    nothing is made; the portal stopped and started again; Sam's access removed and, with an 18-second grace, Sam's
+    meeting deleted and Alex's kept. Migration 0012 run on the dev data after that.
+  - **Tests:** 169 API (8 for the portal check, 1 walking every route as another person, 5 for the sweep), 45 web.
+  - **On the cluster, in two deploys:**
+    - A backup first (`homestorm-20261211T213427Z.dump`, 445 KB), with a copy in the gitignored `private/backups/`.
+    - `1c1d8d8`: migration 0011 added the owner column, leaving all 12 meetings ownerless and hidden. The chart kept
+      `BETTER_AUTH_SECRET` for this one deploy, because Argo CD applies the chart before CI bumps the image and the old
+      image won't start without it.
+    - The 12 meetings were given to the user's portal ID (the portal's only person, whose email matched homestorm's
+      one login).
+    - `85c3858`: migration 0012 made the owner required and dropped Better Auth's tables; the chart lost the old
+      settings.
+    - Checked: every `/api` call without a portal session gets the portal's 401, the old sign-up route included; the
+      portal answers homestorm's check from inside the cluster; CORS allows only the web host; the old `/sign-in`
+      goes to the home page; Argo CD synced and healthy; no error lines.
+  - **Left for the user:** their own homestorm access in the portal (until then homestorm shows "No access"), the
+    portal's app secret for homestorm in `private/cluster-secrets.env` (until then the sweep is off and logs
+    `owners.sweep_off`), and "Uses the portal's sign-in" on for homestorm in Admin → Apps.
+
 ## 2026-11-10
 
 - **Two fixes from the Python test:**
