@@ -37,9 +37,6 @@ api:
   env:
     API_PORT: "52001"
     CORS_ORIGINS: http://homestorm.arch.internal
-    # The old login's cookie domain, kept for one deploy only (see
-    # deployment-api.yaml): the new image ignores it.
-    COOKIE_DOMAIN: .arch.internal
     LOG_LEVEL: info
     # Every model call goes through llmgw (ADR 0002), in-cluster: no ingress hop.
     LLMGW_URL: http://llmgw.llmgw.svc.cluster.local

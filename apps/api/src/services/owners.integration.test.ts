@@ -112,12 +112,4 @@ describe.skipIf(!hasTestDb)("owner sweep (integration)", () => {
     expect((await owned()).sam).toHaveLength(1);
     expect(await db.select().from(missingOwners)).toHaveLength(1);
   });
-
-  it("leaves meetings without an owner alone", async () => {
-    await db.execute("INSERT INTO meetings (title) VALUES ('Old')");
-    listed = [];
-    await sweep();
-    later(30 * DAY);
-    expect(await sweep()).toEqual({ missing: 0, removed: 0, deletedMeetings: 0 });
-  });
 });

@@ -15,8 +15,7 @@
     "lint:fix": "biome check --write .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio",
-    "claim-meetings": "tsx --env-file=.env src/scripts/claim-meetings.ts"
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@homeportal/client": "https://github.com/autumnfallenwang/homeportal/releases/download/client-v0.1.0/homeportal-client-0.1.0.tgz",

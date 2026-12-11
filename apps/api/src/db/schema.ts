@@ -22,59 +22,6 @@ import {
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
-// ── Logins (ADR 0011): Better Auth's core tables, as in the sibling apps ──────
-
-export const users = pgTable("users", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull(),
-  email: text().notNull().unique(),
-  emailVerified: boolean().notNull().default(false),
-  image: text(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-
-export const sessions = pgTable("sessions", {
-  id: uuid().primaryKey().defaultRandom(),
-  userId: uuid()
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  token: text().notNull().unique(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-  ipAddress: text(),
-  userAgent: text(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-
-export const accounts = pgTable("accounts", {
-  id: uuid().primaryKey().defaultRandom(),
-  userId: uuid()
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  accountId: text().notNull(),
-  providerId: text().notNull(),
-  accessToken: text(),
-  refreshToken: text(),
-  accessTokenExpiresAt: timestamp({ withTimezone: true }),
-  refreshTokenExpiresAt: timestamp({ withTimezone: true }),
-  scope: text(),
-  idToken: text(),
-  // The password HASH lives here, not on `users`.
-  password: text(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-
-export const verifications = pgTable("verifications", {
-  id: uuid().primaryKey().defaultRandom(),
-  identifier: text().notNull(),
-  value: text().notNull(),
-  expiresAt: timestamp({ withTimezone: true }).notNull(),
-  createdAt: createdAt(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-
 // ── Owners who lost access (ADR 0022) ────────────────────────────────────────
 
 /**
@@ -93,7 +40,7 @@ export const meetings = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     // The portal person who made it (ADR 0022). Only they see it. No foreign key: people live in the portal.
-    ownerId: uuid(),
+    ownerId: uuid().notNull(),
     title: text().notNull(),
     // Room rule: how long answers should be (ADR 0012). Blind or in turn is chosen per message, in the message box.
     answerLength: text().notNull().default("concise"),

@@ -38,8 +38,8 @@
 - **Settings → Profile only shows the account** (name and email from the portal) with a link to change them, or the
   password, in the portal. Sign out is in the portal too. Appearance stays as it was.
 - **Moving the existing meetings:** they had no owner, so `owner_id` started out nullable. A one-off script
-  (`src/scripts/claim-meetings.ts`) gave them all to the one person who had used homestorm; a second migration then made
-  `owner_id` required and dropped the Better Auth tables.
+  (`src/scripts/claim-meetings.ts`, removed after use) gave them all to the one person who had used homestorm; a second
+  migration then made `owner_id` required and dropped the Better Auth tables.
 
 ## Alternatives considered
 
