@@ -262,6 +262,9 @@ function SeatMessage({ message, inRound }: { message: Message; inRound: boolean 
   const name = seatName(message.seatId);
   const source = seat?.ownedBy ?? message.ownedBy ?? "anthropic";
   const streaming = message.status === "streaming";
+  // A turn still being written (ADR 0024): page translation keeps off it, so the words stay exact and React's
+  // updates don't hit nodes the translation swapped out. When it finishes, it's drawn anew and gets translated then.
+  const live = streaming || message.status === "queued";
   const isThinking =
     streaming && !message.content && Date.now() - (thinking[message.id] ?? 0) < 4_000;
   const target = message.replyToId
@@ -313,7 +316,10 @@ function SeatMessage({ message, inRound }: { message: Message; inRound: boolean 
             {clockTime(message.startedAt ?? message.createdAt)}
           </span>
           {status && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-brand">
+            <span
+              translate="no"
+              className="notranslate inline-flex items-center gap-1 text-xs font-medium text-brand"
+            >
               {streaming && <Loader2 className="size-3 animate-spin" />}
               {status}
             </span>
@@ -321,27 +327,33 @@ function SeatMessage({ message, inRound }: { message: Message; inRound: boolean 
           {streaming && <StopButton message={message} />}
         </header>
 
-        {message.status === "queued" ? (
-          <div className="mt-2 h-4 w-2/3 animate-pulse rounded bg-muted">
-            <span className="sr-only">Waiting for its turn</span>
-          </div>
-        ) : message.content ? (
-          <div
-            className={cn(
-              "mt-1",
-              (message.status === "stopped" || message.status === "error") && "opacity-70",
-            )}
-          >
-            <Markdown
-              text={streaming ? stripSpeakerTag(message.content) : message.content}
-              streaming={streaming}
-            />
-          </div>
-        ) : streaming ? (
-          <div className="mt-2 h-4 w-1/3 animate-pulse rounded bg-muted" />
-        ) : null}
+        <div
+          key={live ? "live" : "done"}
+          translate={live ? "no" : undefined}
+          className={live ? "notranslate" : undefined}
+        >
+          {message.status === "queued" ? (
+            <div className="mt-2 h-4 w-2/3 animate-pulse rounded bg-muted">
+              <span className="sr-only">Waiting for its turn</span>
+            </div>
+          ) : message.content ? (
+            <div
+              className={cn(
+                "mt-1",
+                (message.status === "stopped" || message.status === "error") && "opacity-70",
+              )}
+            >
+              <Markdown
+                text={streaming ? stripSpeakerTag(message.content) : message.content}
+                streaming={streaming}
+              />
+            </div>
+          ) : streaming ? (
+            <div className="mt-2 h-4 w-1/3 animate-pulse rounded bg-muted" />
+          ) : null}
 
-        <ToolCalls calls={message.toolCalls} />
+          <ToolCalls calls={message.toolCalls} />
+        </div>
         <Problem message={message} />
         <PostWrapUp message={message} />
 

@@ -239,6 +239,18 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [ ] **Try a quick start on the cluster,** signed in through homeportal
 - [ ] **Later, if wanted:** "Save as quick start" from a meeting the chair has tuned by hand
 
+### Page translation and browser errors, 2026-12-17 ([ADR 0024](adr/0024-page-translation-and-browser-errors.md))
+
+- [x] **Found the cause** of "Application error" during rounds on the cluster: Chrome's Translate swapping text React
+  was updating (a HAR, and a local replay of the round with a script doing what Translate does)
+- [x] **A DOM guard** so a moved node never throws; **live parts untranslated** (streaming answers, status words, the
+  message box's hint), translated once finished
+- [x] **An error screen** with Try again and Reload, and **`POST /api/client-errors`** writing `client.error` lines
+- [x] **Tested:** unit tests (the guard, reports, the endpoint); the replayed round under simulated translation in dev
+  and in a production build: no crash, the streaming answer exact, every answer translated once finished; the error
+  screen and its report with the guard taken out
+- [ ] **Deploy,** then a round on the cluster with Chrome's Translate on
+
 ### Next, in order
 
 1. ~~**Attachments phase 2**~~: done 2026-11-08, in the browser instead of a server worker

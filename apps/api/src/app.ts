@@ -1,12 +1,13 @@
 // The HTTP app. Who may call what (ADR 0022):
 //
 //   open     /health
-//   portal   every /api/* route, the live stream included: a person signed in to homeportal with access to homestorm
+//   portal   every /api/* route, the live stream included: a person signed in to homeportal with access to homestorm,
+//            and the browser's error reports (POST /api/client-errors, ADR 0024)
 //
 // Which meetings a person may open is decided in routes/meetings.ts: only their own.
 
 import { createPortalClient, type PortalEnv, portalAuth } from "@homeportal/client";
-import type { Me } from "@homestorm/shared";
+import { ClientErrorReport, type Me } from "@homestorm/shared";
 import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
@@ -24,6 +25,9 @@ export const portalCheck: MiddlewareHandler<PortalEnv> = portalAuth({
   onUnavailable: (err) =>
     log.warn({ event: "portal.unavailable", err }, "the portal couldn't be asked"),
 });
+
+/** How many error reports one person's browsers may send a minute; past it they're dropped with a 429. */
+export const CLIENT_ERRORS_PER_MINUTE = 20;
 
 export interface AppOptions {
   /** Who is behind a request. Route tests stand in for the portal with a fixed person. */
@@ -62,6 +66,22 @@ export function createApp(options: AppOptions = {}) {
       user: { id, name, email },
       portalUrl: options.portalUrl ?? portal.webUrl,
     } satisfies Me);
+  });
+
+  // The browser's report of a page that broke (ADR 0024). The error only ever happens in the browser, so without this
+  // line the cause is lost when the page is reloaded. A broken page can report in a loop, so each person gets a few.
+  const reported = new Map<string, number[]>();
+  app.post("/api/client-errors", async (c) => {
+    const parsed = ClientErrorReport.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "Not an error report." }, 400);
+    const person = c.get("person").id;
+    const now = Date.now();
+    const recent = (reported.get(person) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= CLIENT_ERRORS_PER_MINUTE)
+      return c.json({ error: "Too many reports." }, 429);
+    reported.set(person, [...recent, now]);
+    log.warn({ event: "client.error", ...parsed.data }, "the page broke in the browser");
+    return c.body(null, 204);
   });
 
   options.mount?.(app);

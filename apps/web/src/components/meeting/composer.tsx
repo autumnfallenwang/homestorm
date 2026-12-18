@@ -412,10 +412,21 @@ export function Composer() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{hint}</p>
+            {/* While a round runs the hint changes with every turn, so translation keeps off it (ADR 0024). */}
+            <p
+              key={running ? "live" : "idle"}
+              translate={running ? "no" : undefined}
+              className={cn(
+                "min-w-0 flex-1 truncate text-xs text-muted-foreground",
+                running && "notranslate",
+              )}
+            >
+              {hint}
+            </p>
             <Button size="sm" className="h-8" onClick={send} disabled={!canSend}>
               {sending ? <Loader2 className="animate-spin" /> : <SendHorizontal />}
-              Send
+              {/* Its own element, so the icon swap beside it never touches a word translation replaced. */}
+              <span>Send</span>
             </Button>
           </div>
         </div>

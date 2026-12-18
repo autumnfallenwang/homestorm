@@ -511,3 +511,27 @@ export interface Limits {
 export function canTakeFloor(limits: Limits | null | undefined): boolean {
   return !limits || limits.status !== "unavailable";
 }
+
+// ── The browser's error reports (ADR 0024) ──────────────────────────────────
+
+/** Most of a message, a stack and a path the API keeps from one report. */
+export const CLIENT_ERROR_LIMITS = { message: 1_000, stack: 4_000, url: 500 } as const;
+
+/**
+ * What the browser sends when the page breaks, or when page translation moved text React was updating, so the cause
+ * can be read in the API's log. Never page content: the error, where it was thrown, the path and whether the page
+ * was translated.
+ */
+export const ClientErrorReport = z.object({
+  /** `render`: the page broke and the error screen showed. `dom_guard`: translation moved a node; the page carried on. */
+  kind: z.enum(["render", "dom_guard"]),
+  message: z.string().max(CLIENT_ERROR_LIMITS.message),
+  stack: z.string().max(CLIENT_ERROR_LIMITS.stack).optional(),
+  /** Next.js's digest for an error that came from the server. */
+  digest: z.string().max(200).optional(),
+  /** The page's path, without the query. */
+  url: z.string().max(CLIENT_ERROR_LIMITS.url),
+  /** The browser was translating the page (Chrome marks <html> "translated-ltr" or "translated-rtl"). */
+  translated: z.boolean(),
+});
+export type ClientErrorReport = z.infer<typeof ClientErrorReport>;

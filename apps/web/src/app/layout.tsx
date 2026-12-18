@@ -2,6 +2,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DomGuard } from "@/components/dom-guard";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APPEARANCE_SCRIPT } from "@/lib/appearance";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
       </head>
       <body className="overflow-hidden antialiased" style={{ height: "100dvh" }}>
+        <DomGuard />
         <ThemeProvider />
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
       </body>

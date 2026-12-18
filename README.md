@@ -124,4 +124,5 @@ Account-specific details (plans, balances, how llmgw signs in to each provider) 
 | [0020](docs/adr/0020-polls.md) | Polls: every seat answers one question privately in one line (choice, confidence, why), shown as a tally and a table |
 | [0021](docs/adr/0021-python-through-mcpgw-code-run.md) | Python for seats through mcpgw's code_run: a room rule like web tools, on by default; only the tools a seat may use are offered |
 | [0022](docs/adr/0022-sign-in-through-homeportal.md) | Sign in through homeportal; each person sees only their own meetings, which go when their access does |
-| [0023](docs/adr/0023-quick-starts.md) | Quick starts: eight ready-made meetings in code, each seat's model picked once from a list by what's on the plans, and a live trial to tune them |
+| [0023](docs/adr/0023-quick-starts.md) | Quick starts: eight ready-made meetings in code, each seat getting the newest model of its lines on the plans, picked once, and a live trial to tune them |
+| [0024](docs/adr/0024-page-translation-and-browser-errors.md) | Page translation can't take the page down (a DOM guard, live parts kept untranslated), an error screen, and the browser's errors reported to the API's log |

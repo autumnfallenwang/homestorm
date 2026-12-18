@@ -6,6 +6,22 @@ A dated log of what was done and decided, newest first. The plan and milestone s
 
 ## 2026-12-17
 
+- **Page translation took the page down** ([ADR 0024](adr/0024-page-translation-and-browser-errors.md)). During
+  rounds on the cluster the page failed with "Application error: a client-side exception has occurred", three times,
+  each a few seconds into a seat's turn; the API's log was clean. A HAR of the third showed Chrome's Translate
+  rewriting the page (`translateHtml` at 03:24:44) as the last seat answered, and the page's refresh stopping right
+  after. Translate swaps text nodes for `<font>`; React's next insert or remove beside one throws `NotFoundError`.
+  A replay of the round on localhost (the real answers and tool calls from stand-ins for llmgw and mcpgw) with a
+  script doing what Translate does crashed on the first send, at the Send button's icon swap.
+  - **The fix:** a guard on `Node.prototype` so a moved node never throws; streaming answers, status words and the
+    message box's hint marked `translate="no"`, and an answer drawn anew when it finishes so it gets translated then;
+    an error screen (Try again, Reload, a word about translation); `POST /api/client-errors` writing `client.error`
+    to the API's log, 20 a minute per person.
+  - **Tested:** 359 unit tests pass (new: the guard against a stand-in DOM, reports, the endpoint). The replayed round
+    under simulated translation, in dev and in a production build: no crash, the streaming answer exact and growing,
+    all four answers translated once finished, the guard's catches reported. With the guard taken out, the error
+    screen showed in place of "Application error", the meetings list stayed, and the API logged the error and stack.
+
 - **Quick starts** ([ADR 0023](adr/0023-quick-starts.md), [quick-starts.md](quick-starts.md)): eight ready-made
   meetings, picked in New meeting, so a meeting starts with its room rules and seats in one step.
   - **Research first,** from the cluster's database (counts and timings only): all 12 meetings were Concise with
