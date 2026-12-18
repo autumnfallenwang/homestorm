@@ -235,7 +235,8 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **The live trial** (`trial:presets`): all eight against the real llmgw and mcpgw; Fact check and Brainstorm tuned
   from it
 - [x] **Checked in a browser** on localhost (desktop and phone width) against the real llmgw
-- [ ] **Deploy,** and try a quick start on the cluster
+- [x] **Deploy** (09c3771): migration 0013 ran, the web serves "Start from"
+- [ ] **Try a quick start on the cluster,** signed in through homeportal
 - [ ] **Later, if wanted:** "Save as quick start" from a meeting the chair has tuned by hand
 
 ### Next, in order

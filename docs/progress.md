@@ -15,15 +15,15 @@ A dated log of what was done and decided, newest first. The plan and milestone s
   - **The eight:** Quick take, Big decision, Fact check, Numbers & sizing, Stress test a plan, Brainstorm, Document
     review, Saver. Each seat names model lines best first (Claude Fable, then Opus, then Sonnet), not model IDs: the
     newest version llmgw offers and `/v1/limits` doesn't refuse is used, once, at creation (ADR 0002 holds), so a
-    new version such as Fable 5.3 is picked up with no code change. Roles where they help: Skeptic, a muted Scribe and Judge, Advocate,
-    Operator, Editor, Critic, Fact checker.
+    new version such as Fable 5.3 is picked up with no code change. Roles where they help: Skeptic, a muted Scribe
+    and Judge, Advocate, Operator, Editor, Critic, Fact checker.
   - **New meeting:** "Start from" (Blank stays the default), the seats with the model each will get, and a tick box to
     leave one out. `POST /api/meetings` takes `preset`; migration 0013 adds `meetings.preset`; one event line records
     it, and another names any seat that couldn't be seated. The empty meeting shows the quick start's steps until the
     first question.
-  - **Tests:** 50 on the definitions and the model picking (shared), 13 on the API with Postgres (each quick start
-    makes the meeting it describes, leaving out, fallbacks, refusals, a round with the muted Scribe), 5 on the preview
-    (web), 6 on the trial's checks. 339 pass.
+  - **Tests:** 52 on the definitions and the model picking, 6 on the model lines (shared), 14 on the API with
+    Postgres (each quick start makes the meeting it describes, a new version picked up, leaving out, fallbacks,
+    refusals, a round with the muted Scribe), 6 on the preview (web), 6 on the trial's checks. 349 pass.
   - **The live trial** (`pnpm --filter @homestorm/api trial:presets`): all eight against the real llmgw and mcpgw in
     `homestorm_trial`, 41 turns in 228 s, about $0.73 at list price. Seven passed every check: right sums (7.4 months,
     88 days), the roof quote's $600 error found by all three reviewers, a Scribe decision with every vote right, the
@@ -34,6 +34,8 @@ A dated log of what was done and decided, newest first. The plan and milestone s
   - **In the browser** on localhost against the real llmgw, with a stand-in sign-in: Big decision created with the
     Skeptic left out, the steps shown, the Scribe muted; at phone width a hidden radio scrolled the whole dialog, fixed
     by keeping it inside its card.
+  - **Deployed** as 09c3771: CI green, Argo CD rolled out both images, migration 0013 ran (`meetings.preset` is there,
+    the 12 meetings untouched), and the served web bundle has "Start from".
 
 ## 2026-12-11
 
