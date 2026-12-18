@@ -21,6 +21,8 @@ A dated log of what was done and decided, newest first. The plan and milestone s
     under simulated translation, in dev and in a production build: no crash, the streaming answer exact and growing,
     all four answers translated once finished, the guard's catches reported. With the guard taken out, the error
     screen showed in place of "Application error", the meetings list stayed, and the API logged the error and stack.
+  - **Deployed** as cb18375: CI green, both images rolled out, the API up, and the served bundle has the guard, the
+    error screen and the reports.
 
 - **Quick starts** ([ADR 0023](adr/0023-quick-starts.md), [quick-starts.md](quick-starts.md)): eight ready-made
   meetings, picked in New meeting, so a meeting starts with its room rules and seats in one step.

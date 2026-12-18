@@ -249,7 +249,8 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **Tested:** unit tests (the guard, reports, the endpoint); the replayed round under simulated translation in dev
   and in a production build: no crash, the streaming answer exact, every answer translated once finished; the error
   screen and its report with the guard taken out
-- [ ] **Deploy,** then a round on the cluster with Chrome's Translate on
+- [x] **Deploy** (cb18375): the web serves the guard, the error screen and the reports
+- [ ] **A round on the cluster with Chrome's Translate on,** then a look for `client.error` lines
 
 ### Next, in order
 
