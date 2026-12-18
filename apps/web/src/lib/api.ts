@@ -12,6 +12,7 @@ import type {
   Message,
   ModelInfo,
   PollInput,
+  PresetChoice,
   Round,
   Seat,
   SendActionInput,
@@ -91,11 +92,18 @@ export async function getSession(): Promise<Session> {
 
 export const api = {
   listMeetings: () => request<MeetingSummary[]>("GET", "/api/meetings"),
-  createMeeting: (title: string, brief?: string, briefAttachments: AttachmentInput[] = []) =>
-    request<Meeting>("POST", "/api/meetings", {
+  /** `preset`: start from a quick start (ADR 0023). `unseated` names its seats no model could be found for. */
+  createMeeting: (
+    title: string,
+    brief?: string,
+    briefAttachments: AttachmentInput[] = [],
+    preset?: PresetChoice,
+  ) =>
+    request<Meeting & { unseated: string[] }>("POST", "/api/meetings", {
       title,
       ...(brief?.trim() ? { brief } : {}),
       ...(briefAttachments.length ? { briefAttachments } : {}),
+      ...(preset ? { preset } : {}),
     }),
   setBrief: (
     id: string,

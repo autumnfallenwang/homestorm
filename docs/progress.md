@@ -4,6 +4,37 @@ A dated log of what was done and decided, newest first. The plan and milestone s
 
 ---
 
+## 2026-12-17
+
+- **Quick starts** ([ADR 0023](adr/0023-quick-starts.md), [quick-starts.md](quick-starts.md)): eight ready-made
+  meetings, picked in New meeting, so a meeting starts with its room rules and seats in one step.
+  - **Research first,** from the cluster's database (counts and timings only): all 12 meetings were Concise with
+    Python on; the recent ones gave every seat Medium effort and sometimes Full context; blind then in turn was the
+    common shape. Per-model profiles: Fable 5.2 uses about 90 times a Haiku 5.5 turn's allowance at list price, V4 Pro
+    is faster at Medium than at Low, and GPT-6.3 Astra (new in llmgw on 2026-12-14) had never been used.
+  - **The eight:** Quick take, Big decision, Fact check, Numbers & sizing, Stress test a plan, Brainstorm, Document
+    review, Saver. Each seat names model lines best first (Claude Fable, then Opus, then Sonnet), not model IDs: the
+    newest version llmgw offers and `/v1/limits` doesn't refuse is used, once, at creation (ADR 0002 holds), so a
+    new version such as Fable 5.3 is picked up with no code change. Roles where they help: Skeptic, a muted Scribe and Judge, Advocate,
+    Operator, Editor, Critic, Fact checker.
+  - **New meeting:** "Start from" (Blank stays the default), the seats with the model each will get, and a tick box to
+    leave one out. `POST /api/meetings` takes `preset`; migration 0013 adds `meetings.preset`; one event line records
+    it, and another names any seat that couldn't be seated. The empty meeting shows the quick start's steps until the
+    first question.
+  - **Tests:** 50 on the definitions and the model picking (shared), 13 on the API with Postgres (each quick start
+    makes the meeting it describes, leaving out, fallbacks, refusals, a round with the muted Scribe), 5 on the preview
+    (web), 6 on the trial's checks. 339 pass.
+  - **The live trial** (`pnpm --filter @homestorm/api trial:presets`): all eight against the real llmgw and mcpgw in
+    `homestorm_trial`, 41 turns in 228 s, about $0.73 at list price. Seven passed every check: right sums (7.4 months,
+    88 days), the roof quote's $600 error found by all three reviewers, a Scribe decision with every vote right, the
+    Judge's verdict. **Fact check failed:** Claude Sonnet 5.5 searched for what it believed ("PostgreSQL 18 released…")
+    and missed 19; Flash didn't link its source. Its seats now get a persona (search for what's true now, leave the
+    expected answer out of the first search, link every source), and it passed twice after. Brainstorm's ideas are
+    capped at 25 words (longest answer 344 → 264 words).
+  - **In the browser** on localhost against the real llmgw, with a stand-in sign-in: Big decision created with the
+    Skeptic left out, the steps shown, the Scribe muted; at phone width a hidden radio scrolled the whole dialog, fixed
+    by keeping it inside its card.
+
 ## 2026-12-11
 
 - **Sign in through homeportal; each person sees only their own meetings**

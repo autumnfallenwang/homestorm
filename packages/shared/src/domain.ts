@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { ATTACHMENT_LIMITS, AttachmentInput, type AttachmentMeta } from "./attachments.js";
 import type { Poll } from "./poll.js";
+import { PresetChoice } from "./presets.js";
 
 /** llmgw's `owned_by` values homestorm seats can use (ADR 0002). Ollama is left out on purpose. */
 export const SOURCES = ["anthropic", "openai-codex", "deepseek"] as const;
@@ -169,6 +170,8 @@ export interface Meeting {
   webAccess: WebAccess;
   /** Room rule: whether seats may run Python, unless a seat has its own (ADR 0021). */
   codeAccess: CodeAccess;
+  /** The quick start it was made from (ADR 0023), or null. Its steps show while the meeting is empty. */
+  preset: string | null;
   /** Logical clock: bumped each time a message enters the shared record. See docs/data-model.md. */
   clock: number;
   createdAt: string;
@@ -297,6 +300,8 @@ export const CreateMeetingInput = z.object({
   brief: z.string().max(BRIEF_MAX_CHARS).optional(),
   /** Images and text files for the brief (ADR 0016), saved with its text as one version. */
   briefAttachments: z.array(AttachmentInput).max(ATTACHMENT_LIMITS.perMessage).default([]),
+  /** Start from a quick start (ADR 0023): its room rules and seats, less any left out. */
+  preset: PresetChoice.optional(),
 });
 export type CreateMeetingInput = z.input<typeof CreateMeetingInput>;
 

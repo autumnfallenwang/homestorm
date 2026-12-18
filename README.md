@@ -19,6 +19,9 @@ It replaces copy-pasting the same question between the Claude, ChatGPT and Gemin
   and read pages themselves, with their sources shown under each answer.
 - **The chair runs it:** blind rounds (independent answers), in-turn rounds (discussion), @mentions, replies to a
   specific message, mute, stop and retry, wrap up into minutes.
+- **Quick starts** set a meeting up in one step for the common situations (Quick take, Big decision, Fact check,
+  Numbers & sizing, Stress test a plan, Brainstorm, Document review, Saver): room rules, seats with the right models
+  and roles, and the steps to run it.
 
 ## Develop locally
 
@@ -44,6 +47,9 @@ localhost cookie reaches homestorm's API.
 - `pnpm test:fast`: unit tests, no database or llmgw needed.
 - `pnpm test`: adds integration tests against `homestorm_test` (created automatically; never the dev database).
 - `LLMGW_LIVE=1 pnpm --filter @homestorm/api test:live`: smoke test against the real llmgw (spends a few tokens).
+- `pnpm --filter @homestorm/api trial:presets [id …]`: runs each quick start's scenario against the real llmgw and
+  mcpgw in a throwaway `homestorm_trial` database and writes a report to `private/trials/` (spends real allowance;
+  see [docs/quick-starts.md](docs/quick-starts.md)).
 - `pnpm lint`, `pnpm typecheck`.
 
 ## Deploy
@@ -84,6 +90,7 @@ Argo CD Application in `arch-infra` (`apps/homestorm.yaml`; review copy in `depl
 | [docs/chat-wrapper-research.md](docs/chat-wrapper-research.md) | The llmgw backend, existing chat apps compared, wrapper features, how each seat's view is built |
 | [docs/meeting-control-design.md](docs/meeting-control-design.md) | The chair, the ruleset, real code versus natural language, UI controls |
 | [docs/data-model.md](docs/data-model.md) | Tables, message statuses, and the logical clock behind the visibility rule |
+| [docs/quick-starts.md](docs/quick-starts.md) | The settings, what real meetings showed, the eight quick starts and why, and the live trial |
 
 **UI mockup:** approved, and described in [meeting-control-design.md](docs/meeting-control-design.md) §5. The mockup
 itself is kept outside the repo.
@@ -117,3 +124,4 @@ Account-specific details (plans, balances, how llmgw signs in to each provider) 
 | [0020](docs/adr/0020-polls.md) | Polls: every seat answers one question privately in one line (choice, confidence, why), shown as a tally and a table |
 | [0021](docs/adr/0021-python-through-mcpgw-code-run.md) | Python for seats through mcpgw's code_run: a room rule like web tools, on by default; only the tools a seat may use are offered |
 | [0022](docs/adr/0022-sign-in-through-homeportal.md) | Sign in through homeportal; each person sees only their own meetings, which go when their access does |
+| [0023](docs/adr/0023-quick-starts.md) | Quick starts: eight ready-made meetings in code, each seat's model picked once from a list by what's on the plans, and a live trial to tune them |

@@ -76,6 +76,7 @@ export function toMeeting(r: MeetingRow): Meeting {
     answerLength: r.answerLength as AnswerLength,
     webAccess: r.webAccess as WebAccess,
     codeAccess: r.codeAccess as CodeAccess,
+    preset: r.preset,
     clock: r.clock,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
@@ -182,8 +183,16 @@ export function createStore(db: Database) {
       }));
     },
 
-    async createMeeting(title: string, ownerId: string): Promise<Meeting> {
-      const [row] = await db.insert(meetings).values({ title, ownerId }).returning();
+    /** A new meeting; a quick start (ADR 0023) also gives its room rules and its id. */
+    async createMeeting(
+      title: string,
+      ownerId: string,
+      setup: Partial<Pick<MeetingRow, "answerLength" | "webAccess" | "codeAccess" | "preset">> = {},
+    ): Promise<Meeting> {
+      const [row] = await db
+        .insert(meetings)
+        .values({ ...setup, title, ownerId })
+        .returning();
       return toMeeting(row as MeetingRow);
     },
 
@@ -296,6 +305,8 @@ export function createStore(db: Database) {
       contextBudget?: ContextBudget | null;
       webAccess?: WebAccess | null;
       codeAccess?: CodeAccess | null;
+      /** A quick start's scribe or judge starts muted (ADR 0023). */
+      muted?: boolean;
     }): Promise<Seat> {
       const [max] = await db
         .select({ value: sql<number>`coalesce(max(${seats.position}), -1)::int` })

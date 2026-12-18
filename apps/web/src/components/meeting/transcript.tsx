@@ -2,6 +2,7 @@
 
 import {
   distinctToolCalls,
+  findPreset,
   type Message,
   type Round,
   spendUsd,
@@ -68,20 +69,27 @@ export function transcriptItems(messages: Message[], rounds: Round[]): Item[] {
 export function Transcript() {
   const { state } = useRoom();
   const items = transcriptItems(state.messages, state.rounds);
-  // Brief versions show as a line where they changed; an empty transcript still gets the welcome.
-  if (!items.some((it) => it.kind === "round" || it.message.authorKind !== "brief")) {
+  // Until the first question the welcome stays, or the quick start's steps (ADR 0023), with the event lines below it
+  // ("You added …"). Brief versions show as a line only once the discussion has started.
+  const started = items.some(
+    (it) => it.kind === "round" || !["brief", "event"].includes(it.message.authorKind),
+  );
+  if (!started) {
+    const events = items.flatMap((it) =>
+      it.kind === "message" && it.message.authorKind === "event" ? [it.message] : [],
+    );
     return (
       <div className="mx-auto max-w-3xl px-4 py-6">
-        <div className="mx-auto max-w-md py-16 text-center text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">The floor is yours.</p>
-          <p className="mt-1">
-            Add seats on the right, then ask your question. By default everyone answers blind: each
-            seat answers without seeing the others.
-          </p>
-          <p className="mt-2">
-            Background every seat should always have goes in the meeting brief, at the top.
-          </p>
-        </div>
+        <Welcome preset={state.meeting.preset} />
+        {events.length > 0 && (
+          <ol className="flex flex-col gap-4" aria-label="Transcript">
+            {events.map((m) => (
+              <li key={m.id}>
+                <MessageItem message={m} />
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     );
   }
@@ -109,6 +117,41 @@ const ROUND_NOTE: Record<"blind" | "in_turn", string> = {
   in_turn: "each seat saw the answers before it",
 };
 
+/** The empty meeting: a quick start's steps, or the general welcome. */
+function Welcome({ preset: id }: { preset: string | null }) {
+  const preset = findPreset(id);
+  if (preset) {
+    return (
+      <section
+        aria-label={`How to run ${preset.name}`}
+        className="mx-auto max-w-md py-12 text-sm text-muted-foreground"
+      >
+        <p className="text-center font-medium text-foreground">{preset.name}: how to run it</p>
+        <p className="mt-1 text-center">{preset.when}</p>
+        <ol className="mt-4 list-decimal space-y-1.5 pl-5">
+          {preset.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="mt-4 text-center text-xs">
+          Every seat can be changed or removed from its menu on the right.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <div className="mx-auto max-w-md py-16 text-center text-sm text-muted-foreground">
+      <p className="font-medium text-foreground">The floor is yours.</p>
+      <p className="mt-1">
+        Add seats on the right, then ask your question. By default everyone answers blind: each seat
+        answers without seeing the others.
+      </p>
+      <p className="mt-2">
+        Background every seat should always have goes in the meeting brief, at the top.
+      </p>
+    </div>
+  );
+}
 function RoundBox({ round, messages }: { round: Round; messages: Message[] }) {
   if (round.mode === "poll") {
     return (

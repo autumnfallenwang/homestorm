@@ -56,6 +56,7 @@ const state = (messages: Message[]): MeetingState => ({
     answerLength: "concise",
     webAccess: "off",
     codeAccess: "on",
+    preset: null,
     clock: 0,
     createdAt: "",
     updatedAt: "",

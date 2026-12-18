@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:fast": "vitest run --exclude '**/*.integration.test.ts' --exclude '**/*.live.test.ts'",
     "test:live": "vitest run src/**/*.live.test.ts",
+    "trial:presets": "LOG_LEVEL=${LOG_LEVEL:-warn} tsx src/trial/presets.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

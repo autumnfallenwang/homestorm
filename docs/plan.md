@@ -3,7 +3,7 @@
 What the first workable version of homestorm includes, the milestones to get there, and the decisions still open.
 Progress against this plan is logged in [progress.md](progress.md).
 
-**Updated:** 2026-11-08
+**Updated:** 2026-12-17
 
 ---
 
@@ -220,6 +220,23 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
   account
 - [x] **Deployed** as `1c1d8d8`, the existing meetings given to their one user, then `owner_id` required and the old
   tables dropped as `85c3858`
+
+### Quick starts, 2026-12-17 ([ADR 0023](adr/0023-quick-starts.md))
+
+- [x] **Research:** the settings, the 12 real meetings and model profiles from the cluster's data
+  ([quick-starts.md](quick-starts.md))
+- [x] **Eight quick starts** in `packages/shared/src/presets.ts`, each seat naming model lines (Claude Fable, GPT Sol, …)
+  and getting the newest version on the plans, picked once when the meeting is made (`model-lines.ts`)
+- [x] **New meeting → Start from:** the room rules and seats shown with the model each will get, seats can be left out;
+  `POST /api/meetings` takes `preset`; migration 0013 adds `meetings.preset`
+- [x] **The empty meeting** shows the quick start's steps until the first question
+- [x] **Tests:** the definitions and model lines (shared), the API with Postgres (14), the New meeting preview (web),
+  the trial's checks
+- [x] **The live trial** (`trial:presets`): all eight against the real llmgw and mcpgw; Fact check and Brainstorm tuned
+  from it
+- [x] **Checked in a browser** on localhost (desktop and phone width) against the real llmgw
+- [ ] **Deploy,** and try a quick start on the cluster
+- [ ] **Later, if wanted:** "Save as quick start" from a meeting the chair has tuned by hand
 
 ### Next, in order
 

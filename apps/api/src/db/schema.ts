@@ -48,6 +48,9 @@ export const meetings = pgTable(
     webAccess: text().notNull().default("off"),
     // Room rule: whether seats may run Python through mcpgw's code_run, off / on, unless a seat has its own (ADR 0021).
     codeAccess: text().notNull().default("on"),
+    // The quick start the meeting was made from (ADR 0023), or null. Not checked against the list: a quick start
+    // removed from the code later leaves its old meetings as they are.
+    preset: text(),
     // Logical clock: +1 each time a message enters the shared record. A seat's turn sees messages whose
     // visible_seq <= the clock when the turn started (the visibility rule, ADR 0005).
     clock: integer().notNull().default(0),

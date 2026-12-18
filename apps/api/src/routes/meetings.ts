@@ -3,7 +3,8 @@
 //
 //   GET    /api/models                                 llmgw's chat models for the three sources, with each family's allowance
 //   GET    /api/meetings                               your meetings
-//   POST   /api/meetings                               create { title, brief? }
+//   POST   /api/meetings                               create { title, brief?, preset? }: a quick start adds its
+//                                                      room rules and seats (ADR 0023)
 //   GET    /api/meetings/:id                           the whole meeting (MeetingState)
 //   PATCH  /api/meetings/:id                           rename, the room rules: answer length, web tools (a change adds
 //                                                      an event line)
@@ -29,11 +30,19 @@ import {
   CODE_ACCESS_LABEL,
   type ContextBudget,
   CreateMeetingInput,
+  canTakeFloor,
+  findPreset,
   type Limits,
   type MeetingEvent,
+  type MeetingPreset,
+  type ModelInfo,
   MoveSeatInput,
   PollInput,
+  presetSeatCandidates,
+  presetSeatLines,
   prettyModelName,
+  type ResolvedPreset,
+  resolvePreset,
   SendActionInput,
   SetBriefInput,
   type Source,
@@ -150,20 +159,129 @@ export function meetingRoutes(deps: MeetingDeps) {
   app.post("/meetings", uploadLimit, async (c) => {
     const input = await parse(c, CreateMeetingInput);
     if (input instanceof Response) return input;
-    const meeting = await store.createMeeting(input.title, c.get("person").id);
-    if (input.brief?.trim() || input.briefAttachments.length) {
+
+    // A quick start (ADR 0023): each seat's model is picked now, from what's on the plans, before anything is made.
+    let quick: { preset: MeetingPreset; plan: ResolvedPreset; models: ModelInfo[] } | null = null;
+    if (input.preset) {
+      const preset = findPreset(input.preset.id) as MeetingPreset;
+      const leaveOut = input.preset.leaveOut;
+      if (leaveOut.some((i) => i >= preset.seats.length))
+        return c.json({ error: `"${preset.name}" has ${preset.seats.length} seats.` }, 400);
+      if (new Set(leaveOut).size >= preset.seats.length)
+        return c.json({ error: "Keep at least one of the quick start's seats." }, 400);
+      let models: ModelInfo[];
       try {
+        models = await llm.listModels();
+      } catch {
+        return c.json({ error: "Couldn't reach llmgw to pick the seats' models." }, 502);
+      }
+      const plan = resolvePreset(preset, await usableModels(preset, models, leaveOut), leaveOut);
+      if (!plan.seats.length)
+        return c.json(
+          { error: `None of the models "${preset.name}" uses is on your plans right now.` },
+          400,
+        );
+      quick = { preset, plan, models };
+    }
+
+    const meeting = await store.createMeeting(
+      input.title,
+      c.get("person").id,
+      quick
+        ? {
+            answerLength: quick.preset.answerLength,
+            webAccess: quick.preset.webAccess,
+            codeAccess: quick.preset.codeAccess,
+            preset: quick.preset.id,
+          }
+        : {},
+    );
+    try {
+      if (input.brief?.trim() || input.briefAttachments.length) {
         await engine.setBrief(meeting.id, input.brief ?? "", {
           attachments: input.briefAttachments,
         });
-      } catch (err) {
-        // Files the brief can't take: no half-made meeting left behind, and the chair sees why.
-        await store.deleteMeeting(meeting.id);
-        return fail(c, err);
       }
+      if (quick) await seatPreset(meeting.id, quick);
+    } catch (err) {
+      // Files the brief can't take, or a seat that couldn't be saved: no half-made meeting left behind, and the
+      // chair sees why.
+      await store.deleteMeeting(meeting.id);
+      return fail(c, err);
     }
-    return c.json((await store.getMeeting(meeting.id)) ?? meeting, 201);
+    return c.json(
+      {
+        ...((await store.getMeeting(meeting.id)) ?? meeting),
+        unseated: quick?.plan.unseated.map((u) => u.name) ?? [],
+      },
+      201,
+    );
   });
+
+  /**
+   * The models a quick start may seat: listed by llmgw, on the plan, and not refused by `/v1/limits`. Each seat's
+   * candidates are asked about in its order, newest first, until one is usable, so a line with many versions costs
+   * one question, not one per version.
+   */
+  async function usableModels(
+    preset: MeetingPreset,
+    models: ModelInfo[],
+    leaveOut: readonly number[],
+  ): Promise<string[]> {
+    const listed = models.filter((m) => m.available).map((m) => m.id);
+    const asked = new Map<string, Promise<boolean>>();
+    const ok = (id: string) => {
+      let answer = asked.get(id);
+      if (!answer) {
+        answer = llm.limits(id).then(canTakeFloor);
+        asked.set(id, answer);
+      }
+      return answer;
+    };
+    const usable = new Set<string>();
+    await Promise.all(
+      preset.seats.map(async (seat, index) => {
+        if (leaveOut.includes(index)) return;
+        for (const id of presetSeatCandidates(seat, listed)) {
+          if (await ok(id)) {
+            usable.add(id);
+            return;
+          }
+        }
+      }),
+    );
+    return [...usable];
+  }
+
+  /** The quick start's seats, in its order, and one event line, plus one for each seat it couldn't seat. */
+  async function seatPreset(
+    meetingId: string,
+    { preset, plan, models }: { preset: MeetingPreset; plan: ResolvedPreset; models: ModelInfo[] },
+  ): Promise<void> {
+    for (const { seat, model, displayName } of plan.seats) {
+      const info = models.find((m) => m.id === model) as ModelInfo;
+      await store.addSeat({
+        meetingId,
+        model: info.id,
+        ownedBy: info.ownedBy,
+        displayName,
+        persona: seat.persona ?? null,
+        reasoningEffort: seat.reasoningEffort,
+        answerLength: seat.answerLength ?? null,
+        contextBudget: seat.contextBudget ?? null,
+        webAccess: seat.webAccess ?? null,
+        codeAccess: seat.codeAccess ?? null,
+        muted: seat.muted ?? false,
+      });
+    }
+    await engine.addEvent(meetingId, `You started from the quick start "${preset.name}"`);
+    for (const u of plan.unseated) {
+      await engine.addEvent(
+        meetingId,
+        `${u.name} wasn't seated: no ${presetSeatLines(u.seat).join(" or ")} model is on your plans now`,
+      );
+    }
+  }
 
   // The meeting brief (ADR 0015): standing context every seat always sees. Empty clears it.
   app.put("/meetings/:id/brief", uploadLimit, async (c) => {
