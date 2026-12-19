@@ -45,7 +45,6 @@ import { AddSeatDialog } from "./add-seat-dialog";
 import { LENGTH_LABEL } from "./answer-length-select";
 import { BUDGET_LABEL } from "./context-budget-select";
 import { useRoom } from "./room-context";
-import { SaveQuickStartDialog } from "./save-quick-start-dialog";
 import { SeatAvatar } from "./source";
 import { WEB_CARD_LABEL, WEB_LABEL } from "./web-access-select";
 
@@ -396,7 +395,6 @@ function RoomRules() {
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Check className="size-3.5 text-ok" /> Seats may disagree with the chair
         </p>
-        <SaveQuickStartDialog />
       </div>
     </section>
   );

@@ -60,7 +60,7 @@ export function BriefButton({ shown, onToggle }: { shown: boolean; onToggle: () 
         onClick={() => openBrief()}
       >
         <FilePlus />
-        <span className="hidden sm:inline">Add brief</span>
+        <span className="hidden @3xl:inline">Add brief</span>
       </Button>
     );
   }
@@ -76,7 +76,7 @@ export function BriefButton({ shown, onToggle }: { shown: boolean; onToggle: () 
       onClick={onToggle}
     >
       <FileText />
-      <span className="hidden sm:inline">Brief</span>
+      <span className="hidden @3xl:inline">Brief</span>
     </Button>
   );
 }

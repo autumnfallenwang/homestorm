@@ -2,6 +2,7 @@
 
 import { sourceFamily } from "@homestorm/shared";
 import {
+  BookmarkPlus,
   ChartBarBig,
   Download,
   Loader2,
@@ -34,6 +35,7 @@ import { api } from "@/lib/api";
 import { compactNumber, meetingStatus, meetingTotals } from "@/lib/format";
 import { BriefButton } from "./brief";
 import { useRoom } from "./room-context";
+import { SaveQuickStartDialog } from "./save-quick-start-dialog";
 
 export function MeetingHeader({
   connection,
@@ -55,6 +57,8 @@ export function MeetingHeader({
   const [deleting, setDeleting] = useState(false);
 
   const totals = meetingTotals(state.messages);
+  const seated = state.seats.some((s) => !s.removedAt);
+  const [saveOpen, setSaveOpen] = useState(false);
   const status =
     connection === "reconnecting"
       ? "Reconnecting…"
@@ -77,7 +81,9 @@ export function MeetingHeader({
   }
 
   return (
-    <header className="flex items-center gap-3 border-b px-4 py-2.5 pl-12 md:pl-4">
+    // What fits depends on the header's own width, not the screen's: both side panels fold. Labels show from 48rem, and
+    // below 36rem Export and Save setup are only in the menu, so the title keeps its room.
+    <header className="@container flex items-center gap-2 border-b px-4 py-2.5 pl-12 md:pl-4">
       <div className="min-w-0 flex-1">
         {editing ? (
           <Input
@@ -109,7 +115,7 @@ export function MeetingHeader({
             {state.meeting.title}
           </button>
         )}
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+        <p className="flex items-center gap-x-1.5 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
           {running && <Loader2 className="size-3 animate-spin text-brand" />}
           <span className={running ? "font-medium text-brand" : undefined}>{status}</span>
           {totals.tokens > 0 && (
@@ -138,11 +144,23 @@ export function MeetingHeader({
         </p>
       </div>
       <BriefButton shown={briefShown} onToggle={onToggleBrief} />
-      <Button asChild variant="outline" size="sm" className="h-8">
-        <a href={api.exportUrl(id)} download>
+      <Button asChild variant="outline" size="sm" className="hidden h-8 @xl:inline-flex">
+        <a href={api.exportUrl(id)} download aria-label="Export" title="Export as Markdown">
           <Download />
-          <span className="hidden sm:inline">Export</span>
+          <span className="hidden @3xl:inline">Export</span>
         </a>
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className="hidden h-8 @xl:inline-flex"
+        aria-label="Save setup"
+        title="Save these seats and room rules as a quick start"
+        onClick={() => setSaveOpen(true)}
+        disabled={!seated}
+      >
+        <BookmarkPlus />
+        <span className="hidden @3xl:inline">Save setup</span>
       </Button>
       <Button
         variant="outline"
@@ -150,19 +168,22 @@ export function MeetingHeader({
         className="h-8"
         onClick={() => openPoll()}
         disabled={running || !state.seats.some((s) => !s.removedAt && !s.muted)}
+        aria-label="Poll"
         title="Ask every seat one question, answered privately in one line"
       >
         <ChartBarBig />
-        <span className="hidden sm:inline">Poll</span>
+        <span className="hidden @3xl:inline">Poll</span>
       </Button>
       <Button
         size="sm"
         className="h-8"
+        aria-label="Wrap up"
+        title="Have a seat write the minutes, the decision or the open questions"
         onClick={openWrapUp}
-        disabled={running || !state.seats.some((s) => !s.removedAt)}
+        disabled={running || !seated}
       >
         <NotebookPen />
-        <span className="hidden sm:inline">Wrap up</span>
+        <span className="hidden @3xl:inline">Wrap up</span>
       </Button>
       <Button
         variant="ghost"
@@ -180,6 +201,16 @@ export function MeetingHeader({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <a href={api.exportUrl(id)} download>
+              <Download />
+              Export
+            </a>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!seated} onSelect={() => setSaveOpen(true)}>
+            <BookmarkPlus />
+            Save setup
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
             <Trash2 />
             Delete meeting
@@ -187,6 +218,7 @@ export function MeetingHeader({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <SaveQuickStartDialog open={saveOpen} onOpenChange={setSaveOpen} />
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

@@ -11,7 +11,7 @@
 
 ## Decision
 
-**"Save as quick start" under the room rules saves the meeting's setup under a name. New meeting lists it under
+**"Save setup" in the meeting's header saves its setup as a quick start, under a name. New meeting lists it under
 "Yours", above the built-in ones.**
 
 - **What's saved:** the room rules, and each seat's model, name, role, thinking effort, own settings, mute and order.

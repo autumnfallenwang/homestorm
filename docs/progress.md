@@ -14,6 +14,9 @@ A dated log of what was done and decided, newest first. The plan and milestone s
   - **Checked:** tests for saving, making, replacing, refusals, privacy and the owner sweep, and every built-in quick
     start saved and made again comes out the same. In a browser: saved, made into a meeting, replaced and deleted, and
     the dialog at phone width.
+  - **Moved to the header** as "Save setup", next to Export, on the user's go. One more button left no room for the
+    title on a tablet or phone, so the header now goes by its own width: labels when it's wide, icons when it's less,
+    and Export and Save setup only in the ⋯ menu when it's narrow. Its status line is cut short instead of wrapping.
 
 - **Gemini seats.** llmgw 0.10.0 serves nine Gemini models (`owned_by: google`), from Gemini 4 Carbon to 3.1 Flash Lite.
   - **Add seat** lists them as "Gemini prepaid", strongest first, with llmgw's estimated balance ("≈"). Magenta avatar,

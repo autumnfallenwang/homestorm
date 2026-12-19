@@ -254,7 +254,7 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 
 ### The chair's own quick starts, 2026-12-18 ([ADR 0025](adr/0025-the-chairs-own-quick-starts.md))
 
-- [x] **Save as quick start** under the room rules: seats and room rules under a name; the same name replaces it
+- [x] **Save setup** in the header (first under the room rules, as "Save as quick start"): seats and room rules under a name; the same name replaces it
 - [x] **New meeting → Yours:** start from one, leave seats out, delete it; migration 0015 adds `quick_starts`
 - [x] **Newest or exact, per seat:** a seat on its line's newest version follows the line, any other stays as chosen
 - [x] **Tested:** shared, the API with Postgres, the owner sweep, the preview; the whole flow in a browser, phone too

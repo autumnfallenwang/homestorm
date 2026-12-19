@@ -11,7 +11,7 @@ import {
   type SavedQuickStart,
   sameNameQuickStart,
 } from "@homestorm/shared";
-import { BookmarkPlus, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,9 +34,14 @@ import { SeatAvatar } from "./source";
  * Save this meeting's room rules and seats as a quick start of the chair's own (ADR 0025), to pick in New meeting. A
  * name they already used replaces that one, so a setup can be tuned in a meeting and saved back.
  */
-export function SaveQuickStartDialog() {
+export function SaveQuickStartDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { id, state, models, webTools, codeRun } = useRoom();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [when, setWhen] = useState("");
   const [mine, setMine] = useState<SavedQuickStart[]>([]);
@@ -90,23 +94,7 @@ export function SaveQuickStartDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-full"
-          disabled={!setup.seats.length}
-          title={
-            setup.seats.length
-              ? "Save these seats and room rules, to start new meetings from"
-              : "Add a seat first"
-          }
-        >
-          <BookmarkPlus />
-          <span>Save as quick start</span>
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-md">
         {saved ? (
           <>
@@ -118,7 +106,7 @@ export function SaveQuickStartDialog() {
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button onClick={() => setOpen(false)}>Done</Button>
+              <Button onClick={() => onOpenChange(false)}>Done</Button>
             </DialogFooter>
           </>
         ) : (
@@ -208,7 +196,7 @@ export function SaveQuickStartDialog() {
               {error && <p className="text-sm text-destructive">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
               <Button type="submit" disabled={busy || !name.trim() || !!builtIn || tooMany}>
