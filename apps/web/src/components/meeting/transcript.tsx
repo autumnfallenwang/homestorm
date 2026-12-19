@@ -80,7 +80,7 @@ export function Transcript() {
     );
     return (
       <div className="mx-auto max-w-3xl px-4 py-6">
-        <Welcome preset={state.meeting.preset} />
+        <Welcome preset={state.meeting.preset} seated={state.seats.some((s) => !s.removedAt)} />
         {events.length > 0 && (
           <ol className="flex flex-col gap-4" aria-label="Transcript">
             {events.map((m) => (
@@ -118,7 +118,7 @@ const ROUND_NOTE: Record<"blind" | "in_turn", string> = {
 };
 
 /** The empty meeting: a quick start's steps, or the general welcome. */
-function Welcome({ preset: id }: { preset: string | null }) {
+function Welcome({ preset: id, seated }: { preset: string | null; seated: boolean }) {
   const preset = findPreset(id);
   if (preset) {
     return (
@@ -143,8 +143,10 @@ function Welcome({ preset: id }: { preset: string | null }) {
     <div className="mx-auto max-w-md py-16 text-center text-sm text-muted-foreground">
       <p className="font-medium text-foreground">The floor is yours.</p>
       <p className="mt-1">
-        Add seats on the right, then ask your question. By default everyone answers blind: each seat
-        answers without seeing the others.
+        {seated
+          ? "The seats are ready: ask your question."
+          : "Add seats on the right, then ask your question."}{" "}
+        By default everyone answers blind: each seat answers without seeing the others.
       </p>
       <p className="mt-2">
         Background every seat should always have goes in the meeting brief, at the top.

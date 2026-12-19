@@ -146,6 +146,37 @@ describe.skipIf(!hasTestDb)("meeting API (integration)", () => {
     expect((await alex.call("GET", "/api/meetings/not-a-meeting/events")).status).toBe(404);
   });
 
+  it("seats a Gemini model, lists its family's allowance, and counts what it cost", async () => {
+    const { call, engine, llm } = setup();
+    llm.models = [
+      ...llm.models,
+      {
+        id: "gemini-4-hydrogen",
+        ownedBy: "google",
+        contextWindow: 1_048_576,
+        maxTokens: 65_536,
+        input: ["text", "image"],
+        available: true,
+        statusDetail: null,
+      },
+    ];
+    llm.on("gemini-4-hydrogen", { chunks: ["Hello."], costUsd: 0.0021 });
+    expect((await call("GET", "/api/models")).body.families.google.status).toBe("ok");
+
+    const id = (await call("POST", "/api/meetings", { title: "T" })).body.id as string;
+    const seat = await call("POST", `/api/meetings/${id}/seats`, { model: "gemini-4-hydrogen" });
+    expect(seat.status).toBe(201);
+    expect(seat.body).toMatchObject({ displayName: "Gemini 4 Hydrogen", ownedBy: "google" });
+
+    await call("POST", `/api/meetings/${id}/actions`, {
+      text: "Hello",
+      mode: "blind",
+      targets: "everyone",
+    });
+    await engine.waitIdle(id);
+    expect((await call("GET", `/api/meetings/${id}/export.md`)).text).toContain("$0.0021");
+  });
+
   it("creates a meeting, adds seats from llmgw's models and runs a blind round", async () => {
     const { call, engine } = setup();
     const created = await call("POST", "/api/meetings", { title: "Caching" });

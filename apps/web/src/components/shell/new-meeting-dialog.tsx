@@ -5,10 +5,10 @@ import {
   BRIEF_MAX_CHARS,
   findPreset,
   MEETING_PRESETS,
-  type PresetId,
   prettyModelName,
+  type SavedQuickStart,
 } from "@homestorm/shared";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AttachButton, AttachmentStrip, shownPending } from "@/components/meeting/attachments";
@@ -55,12 +55,17 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
   const [fileError, setFileError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [presetId, setPresetId] = useState<PresetId | null>(null);
+  const [presetId, setPresetId] = useState<string | null>(null);
+  const [mine, setMine] = useState<SavedQuickStart[]>([]);
+  const [mineError, setMineError] = useState(false);
+  const [deleting, setDeleting] = useState<"ask" | "busy" | null>(null);
   const [leaveOut, setLeaveOut] = useState<number[]>([]);
   const [models, setModels] = useState<ModelsResponse | null>(null);
   const [modelsError, setModelsError] = useState(false);
   const fileProblem = briefFilesProblem(files.map(pendingForBrief));
-  const preset = findPreset(presetId);
+  const builtIn = findPreset(presetId);
+  const own = mine.find((q) => q.id === presetId);
+  const preset = builtIn ?? own;
   const rows = preset ? presetSeatRows(preset, models?.models ?? null, leaveOut) : [];
   // Until llmgw's list is in, every seat counts: the API picks the models when the meeting is made.
   const seated = rows.filter((r) => !r.leftOut && (r.model || !models)).length;
@@ -72,9 +77,30 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
     api.listModels().then(setModels, () => setModelsError(true));
   }, [open, models]);
 
-  function pick(id: PresetId | null) {
+  // The chair's own, fresh each time: one may have just been saved from a meeting (ADR 0025).
+  useEffect(() => {
+    if (!open) return;
+    setMineError(false);
+    api.listQuickStarts().then(setMine, () => setMineError(true));
+  }, [open]);
+
+  function pick(id: string | null) {
     setPresetId(id);
     setLeaveOut([]);
+    setDeleting(null);
+  }
+
+  async function removeOwn(q: SavedQuickStart) {
+    setDeleting("busy");
+    setError(null);
+    try {
+      await api.deleteQuickStart(q.id);
+      setMine((list) => list.filter((x) => x.id !== q.id));
+      pick(null);
+    } catch (err) {
+      setDeleting(null);
+      setError(err instanceof Error ? err.message : "Couldn't delete the quick start.");
+    }
   }
 
   async function addFiles(list: File[]) {
@@ -133,6 +159,18 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
                   checked={!preset}
                   onPick={() => pick(null)}
                 />
+                {mine.length > 0 && <GroupTitle>Yours</GroupTitle>}
+                {mine.map((q) => (
+                  <PresetCard
+                    key={q.id}
+                    name={q.name}
+                    when={q.when || presetRoomRules(q)}
+                    pace={`${q.seats.length} seat${q.seats.length === 1 ? "" : "s"}`}
+                    checked={presetId === q.id}
+                    onPick={() => pick(q.id)}
+                  />
+                ))}
+                {mine.length > 0 && <GroupTitle>Built in</GroupTitle>}
                 {MEETING_PRESETS.map((p) => (
                   <PresetCard
                     key={p.id}
@@ -144,13 +182,18 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
                   />
                 ))}
               </div>
+              {mineError && (
+                <p className="text-xs text-muted-foreground">
+                  Couldn't load the quick starts you saved.
+                </p>
+              )}
             </fieldset>
             {preset && (
               <section
                 aria-label={`${preset.name} seats`}
                 className="space-y-2 rounded-lg border p-3"
               >
-                <p className="text-sm">{preset.when}</p>
+                {preset.when && <p className="text-sm">{preset.when}</p>}
                 <p className="text-xs text-muted-foreground">
                   Room rules:{" "}
                   {presetRoomRules(preset, {
@@ -219,8 +262,58 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
                   {modelsError &&
                     "Couldn't ask llmgw which models are on your plans; each seat will get the newest it can when the meeting is made."}
                   {models &&
-                    `${seated} of ${rows.length} seats, each on the newest model of its line. Hover a role to read it.`}
+                    `${seated} of ${rows.length} seats, ${
+                      preset.seats.every((s) => s.lines.length)
+                        ? "each on the newest model of its line"
+                        : 'each on the newest model of its line unless it says "always this model"'
+                    }. Hover a role to read it.`}
                 </p>
+                {own && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {deleting ? (
+                      <>
+                        <span className="flex-1">
+                          Delete "{own.name}"? Meetings made from it stay.
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7"
+                          onClick={() => setDeleting(null)}
+                        >
+                          Keep
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          className="h-7"
+                          disabled={deleting === "busy"}
+                          onClick={() => void removeOwn(own)}
+                        >
+                          Delete
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="flex-1">
+                          To change it, save a meeting under the same name.
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7"
+                          onClick={() => setDeleting("ask")}
+                        >
+                          <Trash2 />
+                          <span>Delete</span>
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
               </section>
             )}
             <div className="space-y-1.5">
@@ -231,7 +324,7 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
                 value={title}
                 maxLength={200}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={preset?.titleExample ?? "e.g. Cache at the edge or in the API?"}
+                placeholder={builtIn?.titleExample ?? "e.g. Cache at the edge or in the API?"}
               />
             </div>
             <div className="space-y-1.5">
@@ -256,7 +349,7 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
                   void addFiles(filesFrom(e.dataTransfer));
                 }}
                 placeholder={
-                  preset?.steps[0] ??
+                  builtIn?.steps[0] ??
                   "Background and facts every seat should always have. You can change it later."
                 }
               />
@@ -312,6 +405,11 @@ export function NewMeetingDialog({ children }: { children: ReactNode }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Splits "Start from" into the chair's own quick starts and the built-in ones. */
+function GroupTitle({ children }: { children: ReactNode }) {
+  return <p className="pt-1 text-xs font-medium text-muted-foreground sm:col-span-3">{children}</p>;
 }
 
 /** One choice in "Start from": a quick start's name, when to pick it, and its pace. A native radio, so the arrow keys

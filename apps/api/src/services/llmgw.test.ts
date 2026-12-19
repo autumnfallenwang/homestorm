@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLlmgwClient, readUsage } from "./llmgw.js";
+import { createLlmgwClient, readLimits, readUsage } from "./llmgw.js";
 
 describe("readUsage", () => {
   it("counts the whole prompt even when llmgw reports only Claude's uncached part", () => {
@@ -15,6 +15,16 @@ describe("readUsage", () => {
     ).toBe(5614);
     expect(readUsage({ prompt_tokens: 10, completion_tokens: 2 })?.promptTokens).toBe(10);
     expect(readUsage({ completion_tokens: 2 })).toBeNull();
+  });
+});
+
+describe("readLimits", () => {
+  it("keeps that Gemini's balance is llmgw's own estimate", () => {
+    const balance = { kind: "balance", amount: 4.5, currency: "USD" };
+    expect(
+      readLimits({ status: "ok", available: { ...balance, estimated: true } })?.available,
+    ).toEqual({ ...balance, estimated: true });
+    expect(readLimits({ status: "ok", available: balance })?.available).toEqual(balance);
   });
 });
 

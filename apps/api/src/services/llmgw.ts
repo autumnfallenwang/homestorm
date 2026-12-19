@@ -316,6 +316,7 @@ export function readLimits(raw: unknown): Limits | null {
           kind: "balance",
           amount: Number(a.amount ?? 0),
           currency: String(a.currency ?? "USD"),
+          ...(a.estimated === true ? { estimated: true } : {}),
         },
       };
     case "unlimited":
@@ -341,7 +342,7 @@ export function toLlmError(err: unknown, signal?: AbortSignal): LlmError | Error
       err.error && typeof err.error === "object" && "message" in err.error
         ? String((err.error as { message: unknown }).message)
         : err.message;
-    // Out of allowance: DeepSeek's empty balance, a subscription's used-up window. Told apart from a short rate
+    // Out of allowance: an empty DeepSeek or Gemini balance, a subscription's used-up window. Told apart from a short rate
     // limit so the problem says what it is.
     if (
       code === "insufficient_quota" ||

@@ -1,5 +1,6 @@
-// The owner sweep (ADR 0022). A person's meetings are theirs alone, and they go when the person does: once an owner
-// has been missing from the portal's homestorm list for the grace period, their meetings are deleted.
+// The owner sweep (ADR 0022). A person's meetings and saved quick starts (ADR 0025) are theirs alone, and they go when
+// the person does: once an owner has been missing from the portal's homestorm list for the grace period, both are
+// deleted.
 //
 // "Missing" means the portal no longer gives them access to homestorm. A paused person is still on the list (the
 // portal keeps them, marked inactive), so pausing keeps their meetings. The grace period is there for a mistake in
@@ -17,7 +18,7 @@ import type { Store } from "./store.js";
 
 export interface SweepDeps {
   db: Database;
-  store: Pick<Store, "meetingOwners" | "meetingIdsOf">;
+  store: Pick<Store, "owners" | "meetingIdsOf" | "deleteQuickStartsOf">;
   /** Everyone with access to homestorm, from the portal. Throws when the portal can't be asked. */
   family: () => Promise<FamilyMember[]>;
   /** Deletes one meeting, stopping a round that's running in it first. */
@@ -40,9 +41,9 @@ export async function sweepOwners(deps: SweepDeps): Promise<SweepResult> {
   const now = deps.now?.() ?? new Date();
 
   const listed = new Set((await deps.family()).map((p) => p.id));
-  const missing = (await store.meetingOwners()).filter((id) => !listed.has(id));
+  const missing = (await store.owners()).filter((id) => !listed.has(id));
 
-  // Back on the list, or no meetings left: off the missing list.
+  // Back on the list, or nothing of theirs left: off the missing list.
   await db
     .delete(missingOwners)
     .where(missing.length ? notInArray(missingOwners.personId, missing) : undefined);
@@ -72,10 +73,16 @@ export async function sweepOwners(deps: SweepDeps): Promise<SweepResult> {
     const ids = await store.meetingIdsOf(personId);
     for (const id of ids) await deps.deleteMeeting(id);
     deletedMeetings += ids.length;
+    const quickStarts = await store.deleteQuickStartsOf(personId);
     await db.delete(missingOwners).where(inArray(missingOwners.personId, [personId]));
     log.info(
-      { event: "owner.meetings_deleted", person_id: personId, meetings: ids.length },
-      "deleted the meetings of someone who no longer has access",
+      {
+        event: "owner.meetings_deleted",
+        person_id: personId,
+        meetings: ids.length,
+        quick_starts: quickStarts,
+      },
+      "deleted the meetings and quick starts of someone who no longer has access",
     );
   }
 

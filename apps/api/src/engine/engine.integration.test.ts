@@ -358,7 +358,7 @@ describe.skipIf(!hasTestDb)("engine (integration)", () => {
     await w.engine.waitIdle(w.meeting.id);
     const turn = w.llm.callsFor(w.ds.model)[0];
     expect(turn?.reasoningEffort).toBe("off");
-    expect(turn?.maxTokens).toBe(4_096); // 2,048 for a Concise answer + 2,048
+    expect(turn?.maxTokens).toBe(10_240); // 2,048 for a Concise answer + 8,192
     const msg = (await seatMessages(w.meeting.id)).at(-1);
     expect(msg?.reasoningEffort).toBe("off");
   });

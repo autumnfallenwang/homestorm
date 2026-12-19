@@ -4,7 +4,7 @@
 // (`casing: "snake_case"` in drizzle.config.ts and db/index.ts), status values as plain text checked by Zod and a
 // CHECK constraint, timestamps with time zone.
 
-import type { MessageError, Poll, ToolActivity, Usage } from "@homestorm/shared";
+import type { MessageError, Poll, SavedSeat, ToolActivity, Usage } from "@homestorm/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -17,6 +17,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -25,8 +26,8 @@ const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow()
 // ── Owners who lost access (ADR 0022) ────────────────────────────────────────
 
 /**
- * A meeting owner the portal no longer lists for homestorm, and since when. Their meetings are deleted once they have
- * been missing for the grace period; a person who comes back is taken off the list.
+ * An owner the portal no longer lists for homestorm, and since when. Their meetings and saved quick starts are deleted
+ * once they have been missing for the grace period; a person who comes back is taken off the list.
  */
 export const missingOwners = pgTable("missing_owners", {
   personId: uuid().primaryKey(),
@@ -48,8 +49,8 @@ export const meetings = pgTable(
     webAccess: text().notNull().default("off"),
     // Room rule: whether seats may run Python through mcpgw's code_run, off / on, unless a seat has its own (ADR 0021).
     codeAccess: text().notNull().default("on"),
-    // The quick start the meeting was made from (ADR 0023), or null. Not checked against the list: a quick start
-    // removed from the code later leaves its old meetings as they are.
+    // The quick start the meeting was made from (ADR 0023), or null: a built-in one's ID, or a quick_starts row's.
+    // Not checked against either: one that's gone later leaves its old meetings as they are.
     preset: text(),
     // Logical clock: +1 each time a message enters the shared record. A seat's turn sees messages whose
     // visible_seq <= the clock when the turn started (the visibility rule, ADR 0005).
@@ -62,6 +63,34 @@ export const meetings = pgTable(
     check("meetings_answer_length_valid", sql`${t.answerLength} IN ('concise', 'detailed')`),
     check("meetings_web_access_valid", sql`${t.webAccess} IN ('off', 'on', 'must')`),
     check("meetings_code_access_valid", sql`${t.codeAccess} IN ('off', 'on')`),
+  ],
+);
+
+/**
+ * Quick starts the chair saved from a meeting (ADR 0025): its room rules and seats under a name. Only their owner sees
+ * them. The seats are one JSON value: they're read and replaced whole, never one by one.
+ */
+export const quickStarts = pgTable(
+  "quick_starts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // The portal person who saved it, as on meetings.
+    ownerId: uuid().notNull(),
+    name: text().notNull(),
+    // When to pick it, in the chair's words; may be empty.
+    when: text().notNull().default(""),
+    answerLength: text().notNull(),
+    webAccess: text().notNull(),
+    codeAccess: text().notNull(),
+    seats: jsonb().$type<SavedSeat[]>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("quick_starts_owner_name_idx").on(t.ownerId, sql`lower(${t.name})`),
+    check("quick_starts_answer_length_valid", sql`${t.answerLength} IN ('concise', 'detailed')`),
+    check("quick_starts_web_access_valid", sql`${t.webAccess} IN ('off', 'on', 'must')`),
+    check("quick_starts_code_access_valid", sql`${t.codeAccess} IN ('off', 'on')`),
   ],
 );
 
@@ -94,7 +123,10 @@ export const seats = pgTable(
   },
   (t) => [
     index("seats_meeting_idx").on(t.meetingId, t.position),
-    check("seats_owned_by_valid", sql`${t.ownedBy} IN ('anthropic', 'openai-codex', 'deepseek')`),
+    check(
+      "seats_owned_by_valid",
+      sql`${t.ownedBy} IN ('anthropic', 'openai-codex', 'google', 'deepseek')`,
+    ),
     check(
       "seats_reasoning_effort_valid",
       sql`${t.reasoningEffort} IN ('off', 'low', 'medium', 'high')`,

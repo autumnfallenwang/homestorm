@@ -4,7 +4,6 @@
 import {
   ANSWER_LENGTH_LABEL,
   CODE_ACCESS_LABEL,
-  type MeetingPreset,
   MODEL_LINES,
   type ModelInfo,
   type PresetSeat,
@@ -12,6 +11,7 @@ import {
   presetSeatLabel,
   presetSeatLines,
   prettyModelName,
+  type QuickStart,
   resolvePreset,
   type Source,
   WEB_ACCESS_LABEL,
@@ -51,7 +51,15 @@ export function presetSeatSettings(seat: PresetSeat): string[] {
       : "",
     seat.codeAccess ? (seat.codeAccess === "on" ? "Python" : "no Python") : "",
     seat.muted ? "sits out rounds" : "",
+    // A saved seat kept on one exact model (ADR 0025); the others get the newest of their line.
+    seat.lines.length ? "" : "always this model",
   ].filter(Boolean);
+}
+
+/** A seat on one exact model has no line to tell its source by; a saved seat keeps it. */
+function seatSource(seat: PresetSeat & { source?: Source }): Source {
+  const line = seat.lines[0];
+  return line ? MODEL_LINES[line].source : (seat.source ?? "anthropic");
 }
 
 /**
@@ -60,7 +68,7 @@ export function presetSeatSettings(seat: PresetSeat): string[] {
  * seat is named by its role or first line.
  */
 export function presetSeatRows(
-  preset: MeetingPreset,
+  preset: Pick<QuickStart, "seats">,
   models: readonly ModelInfo[] | null,
   leaveOut: readonly number[] = [],
 ): PresetSeatRow[] {
@@ -81,7 +89,7 @@ export function presetSeatRows(
         (model ? prettyModelName(model) : presetSeatLabel(seat)),
       model,
       lines: presetSeatLines(seat),
-      source: MODEL_LINES[seat.lines[0] ?? "claude-opus"].source,
+      source: seatSource(seat),
       settings: presetSeatSettings(seat),
       persona: seat.persona ?? null,
       muted: seat.muted ?? false,
@@ -92,7 +100,7 @@ export function presetSeatRows(
 
 /** The preset's room rules in one line: "Concise answers · web tools: Must search first · Python: On". */
 export function presetRoomRules(
-  preset: MeetingPreset,
+  preset: Pick<QuickStart, "answerLength" | "webAccess" | "codeAccess">,
   offered = { web: true, code: true },
 ): string {
   return [

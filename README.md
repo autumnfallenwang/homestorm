@@ -1,6 +1,6 @@
 # homestorm
 
-Brainstorm with several AI models at once. homestorm is a home app where Claude, GPT and DeepSeek sit around one
+Brainstorm with several AI models at once. homestorm is a home app where Claude, GPT, Gemini and DeepSeek sit around one
 table and answer the same question. **You are the chair:** a model speaks only when you give it the floor, you decide
 who answers whom, and you can join the discussion yourself.
 
@@ -11,7 +11,7 @@ It replaces copy-pasting the same question between the Claude, ChatGPT and Gemin
 ## How it works, in short
 
 - **Every model call goes through llmgw**, the home LLM gateway. That covers Claude (subscription), GPT (ChatGPT
-  subscription) and DeepSeek (prepaid API), plus per-model allowance from `/v1/limits`. The gateway uses the exact model
+  subscription), Gemini and DeepSeek (prepaid APIs), plus per-model allowance from `/v1/limits`. The gateway uses the exact model
   you asked for and never falls back to another.
 - **One shared transcript, a separate view for each seat.** A model's own messages are `assistant`; everyone else's,
   the chair included, are `user` with a speaker tag.
@@ -126,3 +126,4 @@ Account-specific details (plans, balances, how llmgw signs in to each provider) 
 | [0022](docs/adr/0022-sign-in-through-homeportal.md) | Sign in through homeportal; each person sees only their own meetings, which go when their access does |
 | [0023](docs/adr/0023-quick-starts.md) | Quick starts: eight ready-made meetings in code, each seat getting the newest model of its lines on the plans, picked once, and a live trial to tune them |
 | [0024](docs/adr/0024-page-translation-and-browser-errors.md) | Page translation can't take the page down (a DOM guard, live parts kept untranslated), an error screen, and the browser's errors reported to the API's log |
+| [0025](docs/adr/0025-the-chairs-own-quick-starts.md) | The chair's own quick starts: a meeting's seats and room rules saved under a name, one list per person |

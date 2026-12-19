@@ -45,6 +45,23 @@ describe.skipIf(!hasTestDb)("owner sweep (integration)", () => {
     deleted.length = 0;
   });
 
+  it("deletes a missing person's saved quick starts too, even with no meetings left", async () => {
+    const setup = {
+      when: "",
+      answerLength: "concise",
+      webAccess: "off",
+      codeAccess: "on",
+    } as const;
+    await store.saveQuickStart(ALEX.id, { name: "Mine", ...setup, seats: [] }, false);
+    await store.saveQuickStart(SAM.id, { name: "Sam's", ...setup, seats: [] }, false);
+    listed = [member(ALEX)];
+    expect((await sweep()).missing).toBe(1);
+    later(7 * DAY);
+    expect((await sweep()).removed).toBe(1);
+    expect(await store.listQuickStarts(SAM.id)).toEqual([]);
+    expect(await store.listQuickStarts(ALEX.id)).toHaveLength(1);
+  });
+
   it("keeps everyone's meetings while they're on the portal's list", async () => {
     await store.createMeeting("A", ALEX.id);
     await store.createMeeting("S", SAM.id);

@@ -45,6 +45,7 @@ import { AddSeatDialog } from "./add-seat-dialog";
 import { LENGTH_LABEL } from "./answer-length-select";
 import { BUDGET_LABEL } from "./context-budget-select";
 import { useRoom } from "./room-context";
+import { SaveQuickStartDialog } from "./save-quick-start-dialog";
 import { SeatAvatar } from "./source";
 import { WEB_CARD_LABEL, WEB_LABEL } from "./web-access-select";
 
@@ -76,7 +77,7 @@ export function SeatsPanel({ onFold }: { onFold: () => void }) {
       <div className="flex-1 space-y-2 overflow-y-auto px-3 pb-3">
         {seats.length === 0 && (
           <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-            No seats yet. Add Claude, GPT or DeepSeek models to the table.
+            No seats yet. Add Claude, GPT, Gemini or DeepSeek models to the table.
           </p>
         )}
         {seats.map((s, i) => (
@@ -395,6 +396,7 @@ function RoomRules() {
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Check className="size-3.5 text-ok" /> Seats may disagree with the chair
         </p>
+        <SaveQuickStartDialog />
       </div>
     </section>
   );

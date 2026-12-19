@@ -147,8 +147,8 @@ A modern three-pane chat app in the shadcn style used by the other home apps:
   - **Chair messages on the right**, in a bubble. Under each is a line saying where it went ("Sent to everyone · blind",
     "Asked GPT-6 Luna to respond").
   - **Seat messages on the left:** avatar, name, a source tag ("Claude · subscription", "GPT · ChatGPT",
-    "DeepSeek · prepaid"), time, Markdown body, and a monospace meta line
-    (`model-id · tokens · seconds · $cost` for DeepSeek).
+    "Gemini · prepaid", "DeepSeek · prepaid"), time, Markdown body, and a monospace meta line
+    (`model-id · tokens · seconds · $cost` for Gemini and DeepSeek).
   - **Rounds are grouped in a box:** "Round 1 · Blind · each seat answered without seeing the others · 3 of 3
     answered" / "Round 2 · In turn · 1 of 2".
   - **The seat answering now** shows "Answering…", a streaming cursor and its own Stop button. The next seat shows
@@ -184,7 +184,7 @@ A modern three-pane chat app in the shadcn style used by the other home apps:
    - An optional note, then Cancel / "Ask 2 seats".
 4. **Add a seat.**
    - Search, then models grouped by source with each source's allowance (Claude subscription, ChatGPT subscription,
-     DeepSeek prepaid).
+     Gemini prepaid, DeepSeek prepaid).
    - "In this meeting" for seats already added; models not on the plan crossed out ("Not on your plan").
    - Display name, optional persona, then Add seat.
 5. **Seat menu (⋯).** Ask now, Mute in rounds, Edit name and persona, Move up / down in seat order, and Remove from
@@ -205,7 +205,8 @@ A modern three-pane chat app in the shadcn style used by the other home apps:
 
 - **Style:** the neutral shadcn look with the Geist / Geist Mono fonts, a blue accent that can be changed, and dark
   primary buttons.
-- **Source colors:** each source has its own avatar color (Claude orange, GPT teal, DeepSeek blue). They're always
+- **Source colors:** each source has its own avatar color (Claude orange, GPT teal, Gemini magenta, DeepSeek
+  blue). They're always
   paired with a text label.
 - **Layout:** chair on the right, seats on the left, like most chat apps; both side panels can fold into a narrow rail.
 - **Accessibility:** real buttons and inputs with labels, `aria-label` on icon-only buttons, and contrast at 4.5:1

@@ -5,6 +5,7 @@ import type { AnswerLength, CodeAccess, Seat, Source, WebAccess } from "./domain
 const BRANDS: Record<string, string> = {
   claude: "Claude",
   gpt: "GPT",
+  gemini: "Gemini",
   deepseek: "DeepSeek",
 };
 
@@ -14,6 +15,7 @@ const BRANDS: Record<string, string> = {
  * - `claude-fable-5-1` → "Claude Fable 5.1";
  * - `gpt-6-luna` → "GPT-6 Luna";
  * - `gpt-5.6-terra` → "GPT-5.6 Terra";
+ * - `gemini-3.8-flash` → "Gemini 3.8 Flash";
  * - `deepseek-v4-pro` → "DeepSeek V4 Pro".
  *
  * A trailing date (`-20251001`) is dropped, and an `owned_by/` prefix is ignored.
@@ -105,30 +107,37 @@ export function sourceLabel(source: Source): string {
       return "Claude · subscription";
     case "openai-codex":
       return "GPT · ChatGPT";
+    case "google":
+      return "Gemini · prepaid";
     case "deepseek":
       return "DeepSeek · prepaid";
   }
 }
 
+/** Paid per request from a prepaid balance. The others run on a subscription. */
+const PREPAID_SOURCES: readonly Source[] = ["google", "deepseek"];
+
 /**
  * What a message cost in real money, or null. llmgw prices every reply at list price (`cost_usd`, llmgw 0.8.0), but
- * only DeepSeek is paid per request; for the subscriptions it's the API-price equivalent, not a charge, so it isn't
- * shown as spend.
+ * only the prepaid sources (Gemini and DeepSeek) are paid per request; for the subscriptions it's the API-price
+ * equivalent, not a charge, so it isn't shown as spend.
  */
 export function spendUsd(message: {
   ownedBy: Source | null;
   costUsd: number | null;
 }): number | null {
-  return message.ownedBy === "deepseek" ? message.costUsd : null;
+  return message.ownedBy && PREPAID_SOURCES.includes(message.ownedBy) ? message.costUsd : null;
 }
 
 /** The short family name used for avatar colors and grouping. */
-export function sourceFamily(source: Source): "Claude" | "GPT" | "DeepSeek" {
+export function sourceFamily(source: Source): "Claude" | "GPT" | "Gemini" | "DeepSeek" {
   switch (source) {
     case "anthropic":
       return "Claude";
     case "openai-codex":
       return "GPT";
+    case "google":
+      return "Gemini";
     case "deepseek":
       return "DeepSeek";
   }

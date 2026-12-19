@@ -17,17 +17,20 @@ import type {
   Round,
   RoundMode,
   RoundStatus,
+  SavedQuickStart,
   Seat,
   SendMode,
   Source,
   WebAccess,
   WrapKind,
 } from "@homestorm/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import type { Database } from "../db/index.js";
-import { attachments, meetings, messages, rounds, seats } from "../db/schema.js";
+import { attachments, meetings, messages, quickStarts, rounds, seats } from "../db/schema.js";
 
 type MeetingRow = typeof meetings.$inferSelect;
+type QuickStartRow = typeof quickStarts.$inferSelect;
 type SeatRow = typeof seats.$inferSelect;
 type RoundRow = typeof rounds.$inferSelect;
 type MessageRow = typeof messages.$inferSelect;
@@ -156,6 +159,20 @@ export function toMessage(r: MessageRow, files: AttachmentMeta[] = []): Message 
   };
 }
 
+function toQuickStart(r: QuickStartRow): SavedQuickStart {
+  return {
+    id: r.id,
+    name: r.name,
+    when: r.when,
+    answerLength: r.answerLength as AnswerLength,
+    webAccess: r.webAccess as WebAccess,
+    codeAccess: r.codeAccess as CodeAccess,
+    seats: r.seats,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
 export function createStore(db: Database) {
   return {
     // ── Meetings ──────────────────────────────────────────────────────────
@@ -205,13 +222,13 @@ export function createStore(db: Database) {
       return !!row;
     },
 
-    /** Everyone who owns a meeting, for the owner sweep. */
-    async meetingOwners(): Promise<string[]> {
-      const rows = await db
-        .selectDistinct({ ownerId: meetings.ownerId })
-        .from(meetings)
-        .where(isNotNull(meetings.ownerId));
-      return rows.map((r) => r.ownerId as string);
+    /** Everyone who owns a meeting or a saved quick start, for the owner sweep. */
+    async owners(): Promise<string[]> {
+      const rows = await union(
+        db.select({ ownerId: meetings.ownerId }).from(meetings),
+        db.select({ ownerId: quickStarts.ownerId }).from(quickStarts),
+      );
+      return rows.map((r) => r.ownerId);
     },
 
     async meetingIdsOf(ownerId: string): Promise<string[]> {
@@ -249,6 +266,73 @@ export function createStore(db: Database) {
         .where(eq(meetings.id, id))
         .returning({ id: meetings.id });
       return rows.length > 0;
+    },
+
+    // ── The chair's own quick starts (ADR 0025) ─────────────────────────────
+    /** One person's, by name. */
+    async listQuickStarts(ownerId: string): Promise<SavedQuickStart[]> {
+      const rows = await db
+        .select()
+        .from(quickStarts)
+        .where(eq(quickStarts.ownerId, ownerId))
+        .orderBy(sql`lower(${quickStarts.name})`);
+      return rows.map(toQuickStart);
+    },
+
+    /** Null for another person's, and for one that doesn't exist. */
+    async getQuickStart(id: string, ownerId: string): Promise<SavedQuickStart | null> {
+      const [row] = await db
+        .select()
+        .from(quickStarts)
+        .where(and(eq(quickStarts.id, id), eq(quickStarts.ownerId, ownerId)));
+      return row ? toQuickStart(row) : null;
+    },
+
+    /**
+     * Save one under a name. Where the owner already has that name (ignoring case): replaced, keeping its ID, with
+     * `replace`; else null and nothing is saved.
+     */
+    async saveQuickStart(
+      ownerId: string,
+      input: Omit<SavedQuickStart, "id" | "createdAt" | "updatedAt">,
+      replace: boolean,
+    ): Promise<SavedQuickStart | null> {
+      const { name, when, answerLength, webAccess, codeAccess, seats: saved } = input;
+      const setup = { name, when, answerLength, webAccess, codeAccess, seats: saved };
+      if (replace) {
+        const [row] = await db
+          .update(quickStarts)
+          .set({ ...setup, updatedAt: new Date() })
+          .where(
+            and(eq(quickStarts.ownerId, ownerId), sql`lower(${quickStarts.name}) = lower(${name})`),
+          )
+          .returning();
+        if (row) return toQuickStart(row);
+      }
+      // The unique index decides, so two saves at once can't both make one.
+      const [row] = await db
+        .insert(quickStarts)
+        .values({ ...setup, ownerId })
+        .onConflictDoNothing()
+        .returning();
+      return row ? toQuickStart(row) : null;
+    },
+
+    async deleteQuickStart(id: string, ownerId: string): Promise<boolean> {
+      const rows = await db
+        .delete(quickStarts)
+        .where(and(eq(quickStarts.id, id), eq(quickStarts.ownerId, ownerId)))
+        .returning({ id: quickStarts.id });
+      return rows.length > 0;
+    },
+
+    /** All of one person's, for the owner sweep. How many went. */
+    async deleteQuickStartsOf(ownerId: string): Promise<number> {
+      const rows = await db
+        .delete(quickStarts)
+        .where(eq(quickStarts.ownerId, ownerId))
+        .returning({ id: quickStarts.id });
+      return rows.length;
     },
 
     /** +1 on the meeting clock; the new value marks a message entering the shared record. */

@@ -7,10 +7,11 @@ export const ANSWER_CAP = { concise: 2_048, detailed: 8_192 } as const;
 
 /**
  * Extra room for thinking, per thinking effort. Reasoning models count thinking inside `max_tokens`, and how long
- * they think varies a lot: DeepSeek V4 Pro spent over 2,048 tokens thinking on a short question. Off keeps a little,
- * for a model that can't stop thinking and gets its lowest level instead.
+ * they think varies a lot: DeepSeek V4 Pro spent over 2,048 tokens thinking on a short question. Off keeps as much as
+ * Low: most Gemini and some Claude models can't stop thinking and get their lowest level instead. With 2,048, Gemini
+ * 3.1 Pro's answer was cut off (2026-12-18).
  */
-export const THINKING_ROOM = { off: 2_048, low: 8_192, medium: 16_384, high: 32_768 } as const;
+export const THINKING_ROOM = { off: 8_192, low: 8_192, medium: 16_384, high: 32_768 } as const;
 
 /** Room left for the reply's estimation error, on top of the output cap. */
 export const BUDGET_MARGIN_TOKENS = 4_000;

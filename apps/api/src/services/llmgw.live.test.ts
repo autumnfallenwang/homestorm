@@ -10,15 +10,15 @@ const live = process.env.LLMGW_LIVE === "1";
 describe.skipIf(!live)("llmgw (live)", () => {
   const llm = createLlmgwClient(config.llmgwUrl);
 
-  it("lists the three sources' chat models, with plan availability", async () => {
+  it("lists the four sources' chat models, with plan availability", async () => {
     const models = await llm.listModels();
     const sources = new Set(models.map((m) => m.ownedBy));
-    expect([...sources].sort()).toEqual(["anthropic", "deepseek", "openai-codex"]);
+    expect([...sources].sort()).toEqual(["anthropic", "deepseek", "google", "openai-codex"]);
     expect(models.some((m) => m.id === "claude-haiku-5-5" && m.available)).toBe(true);
     expect(models.every((m) => !m.id.startsWith("qwen"))).toBe(true);
   });
 
-  it.each(["claude-haiku-5-5", "gpt-5.6-luna", "deepseek-flash"])(
+  it.each(["claude-haiku-5-5", "gpt-5.6-luna", "gemini-3.5-flash-lite", "deepseek-flash"])(
     "streams a short answer from %s",
     async (model) => {
       const events: StreamEvent[] = [];

@@ -80,11 +80,14 @@ answer at Low, where the other models took 11 to 33 s.
 
 | Thinking effort | Thinking room | Concise | Detailed |
 |---|---|---|---|
-| Off | 2,048 | 4,096 | 10,240 |
+| Off | 8,192 | 10,240 | 16,384 |
 | Low | 8,192 | 10,240 | 16,384 |
 | Medium | 16,384 | 18,432 | 24,576 |
 | High | 32,768 | 34,816 | 40,960 |
 
+- **Off has as much room as Low** (changed 2026-12-18, from 2,048). Most Gemini and some Claude models can't stop
+  thinking and get their lowest level, so at Off they think as they do at Low. With 4,096 in total, Gemini 3.1 Pro's
+  answer to a hard question was cut off; with 10,240 it finished both times, at 3,000 to 3,400 tokens.
 - **Why:** reasoning models count thinking inside `max_tokens`. With the first caps (2,048 and 8,192 in total),
   DeepSeek V4 Pro spent all 2,048 tokens thinking on a short blind-round question and returned no text.
 - **Thinking length varies a lot.** The same 743-token view, sent straight to DeepSeek, thought for 35 to 1,116

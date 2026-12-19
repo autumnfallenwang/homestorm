@@ -1,6 +1,6 @@
 // Test data, not exported from the package.
 
-// llmgw's chat models on 2026-12-17, as /v1/models lists them, with its local models.
+// llmgw's chat models on 2026-12-18, as /v1/models lists them, with its local models.
 export const LLMGW = [
   "qwen3-coder:30b",
   "gpt-oss:20b",
@@ -31,6 +31,15 @@ export const LLMGW = [
   "gpt-6.2-astra",
   "gpt-6.2-sol",
   "gpt-6.3-astra",
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
+  "gemini-3.1-pro-preview",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
+  "gemini-4-carbon",
+  "gemini-4-hydrogen",
+  "gemini-4-neon",
   "deepseek-flash",
   "deepseek-v4-pro",
 ];

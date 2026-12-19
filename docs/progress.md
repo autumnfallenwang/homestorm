@@ -4,6 +4,29 @@ A dated log of what was done and decided, newest first. The plan and milestone s
 
 ---
 
+## 2026-12-18
+
+- **Save as quick start** ([ADR 0025](adr/0025-the-chairs-own-quick-starts.md)): a button under the room rules saves a
+  meeting's seats and room rules under a name, and New meeting lists it under "Yours".
+  - A seat on the newest version of its line follows the line; one on an older model or a preview stays on exactly it.
+    Gemini got lines for this (Carbon, Neon, Hydrogen, Flash, Flash Lite).
+  - The same name replaces it; a meeting made from one offers its name. One list per person; migration 0015.
+  - **Checked:** tests for saving, making, replacing, refusals, privacy and the owner sweep, and every built-in quick
+    start saved and made again comes out the same. In a browser: saved, made into a meeting, replaced and deleted, and
+    the dialog at phone width.
+
+- **Gemini seats.** llmgw 0.10.0 serves nine Gemini models (`owned_by: google`), from Gemini 4 Carbon to 3.1 Flash Lite.
+  - **Add seat** lists them as "Gemini prepaid", strongest first, with llmgw's estimated balance ("≈"). Magenta avatar,
+    "Gemini · prepaid" tag. Migration 0014 adds `google` to the sources a seat may have.
+  - **Real money:** Gemini is paid per request, so its cost shows on each message and in the export, and the header now
+    shows spend per source ("Gemini $0.0412 · DeepSeek $0.0030").
+  - **Thinking Off now has Low's output room** (8,192 tokens, was 2,048). Most Gemini models think at Low even when
+    it's Off: Gemini 3.1 Pro's answer to a hard question was cut off at 4,096 tokens, and finished with the new room.
+  - **Checked live,** about $0.60 of Gemini: every model at Off and Medium; then a meeting with Gemini 4 Hydrogen, 4
+    Carbon, 3.8 Flash, 3.5 Flash Lite and Claude Haiku 5.5: web search, page reads, Python, an in-turn round where they
+    corrected Flash Lite's rounding, an image read right by all, a poll with every answer parsed, and a wrap-up.
+  - **Not changed:** the quick starts, which were tuned with three families.
+
 ## 2026-12-17
 
 - **Page translation took the page down** ([ADR 0024](adr/0024-page-translation-and-browser-errors.md)). During

@@ -1,10 +1,13 @@
 // The meeting API. Every route here sits behind the portal check (app.ts), and a person sees only their own meetings
 // (ADR 0022): any other meeting is a 404, the same as one that doesn't exist.
 //
-//   GET    /api/models                                 llmgw's chat models for the three sources, with each family's allowance
+//   GET    /api/models                                 llmgw's chat models for every source, with each family's allowance
 //   GET    /api/meetings                               your meetings
 //   POST   /api/meetings                               create { title, brief?, preset? }: a quick start adds its
-//                                                      room rules and seats (ADR 0023)
+//                                                      room rules and seats (ADR 0023, 0025)
+//   GET    /api/quick-starts                           the quick starts you saved (ADR 0025)
+//   DELETE /api/quick-starts/:id
+//   POST   /api/meetings/:id/quick-start               save its room rules and seats { name, when?, replace? }
 //   GET    /api/meetings/:id                           the whole meeting (MeetingState)
 //   PATCH  /api/meetings/:id                           rename, the room rules: answer length, web tools (a change adds
 //                                                      an event line)
@@ -33,20 +36,26 @@ import {
   canTakeFloor,
   findPreset,
   type Limits,
+  MEETING_PRESETS,
   type MeetingEvent,
-  type MeetingPreset,
   type ModelInfo,
   MoveSeatInput,
+  meetingSetup,
   PollInput,
   presetSeatCandidates,
   presetSeatLines,
   prettyModelName,
+  QUICK_START_MAX_SEATS,
+  type QuickStart,
   type ResolvedPreset,
   resolvePreset,
+  SaveQuickStartInput,
   SendActionInput,
   SetBriefInput,
+  SOURCES,
   type Source,
   StopInput,
+  sameNameQuickStart,
   seatNameClash,
   seatNameClashMessage,
   UpdateMeetingInput,
@@ -129,7 +138,7 @@ export function meetingRoutes(deps: MeetingDeps) {
     try {
       const models = await llm.listModels();
       const families: Partial<Record<Source, Limits | null>> = {};
-      for (const source of ["anthropic", "openai-codex", "deepseek"] as const) {
+      for (const source of SOURCES) {
         const sample = models.find((m) => m.ownedBy === source && m.available);
         families[source] = sample ? await llm.limits(sample.id) : null;
       }
@@ -161,9 +170,12 @@ export function meetingRoutes(deps: MeetingDeps) {
     if (input instanceof Response) return input;
 
     // A quick start (ADR 0023): each seat's model is picked now, from what's on the plans, before anything is made.
-    let quick: { preset: MeetingPreset; plan: ResolvedPreset; models: ModelInfo[] } | null = null;
+    let quick: { preset: QuickStart; plan: ResolvedPreset; models: ModelInfo[] } | null = null;
     if (input.preset) {
-      const preset = findPreset(input.preset.id) as MeetingPreset;
+      const preset =
+        findPreset(input.preset.id) ??
+        (await store.getQuickStart(input.preset.id, c.get("person").id));
+      if (!preset) return c.json({ error: "That quick start doesn't exist any more." }, 404);
       const leaveOut = input.preset.leaveOut;
       if (leaveOut.some((i) => i >= preset.seats.length))
         return c.json({ error: `"${preset.name}" has ${preset.seats.length} seats.` }, 400);
@@ -224,7 +236,7 @@ export function meetingRoutes(deps: MeetingDeps) {
    * one question, not one per version.
    */
   async function usableModels(
-    preset: MeetingPreset,
+    preset: QuickStart,
     models: ModelInfo[],
     leaveOut: readonly number[],
   ): Promise<string[]> {
@@ -256,7 +268,7 @@ export function meetingRoutes(deps: MeetingDeps) {
   /** The quick start's seats, in its order, and one event line, plus one for each seat it couldn't seat. */
   async function seatPreset(
     meetingId: string,
-    { preset, plan, models }: { preset: MeetingPreset; plan: ResolvedPreset; models: ModelInfo[] },
+    { preset, plan, models }: { preset: QuickStart; plan: ResolvedPreset; models: ModelInfo[] },
   ): Promise<void> {
     for (const { seat, model, displayName } of plan.seats) {
       const info = models.find((m) => m.id === model) as ModelInfo;
@@ -282,6 +294,49 @@ export function meetingRoutes(deps: MeetingDeps) {
       );
     }
   }
+
+  // ── The chair's own quick starts (ADR 0025) ───────────────────────────────
+  app.get("/quick-starts", async (c) => c.json(await store.listQuickStarts(c.get("person").id)));
+
+  /** Save this meeting's room rules and seats as a quick start. Its brief and transcript stay in the meeting. */
+  app.post("/meetings/:id/quick-start", async (c) => {
+    const input = await parse(c, SaveQuickStartInput);
+    if (input instanceof Response) return input;
+    const { name, when, replace } = input;
+    const builtIn = sameNameQuickStart(name, MEETING_PRESETS);
+    if (builtIn)
+      return c.json(
+        { error: `"${builtIn.name}" is one of the built-in quick starts. Pick another name.` },
+        400,
+      );
+    const id = c.req.param("id");
+    const [meeting, seats] = await Promise.all([store.getMeeting(id), store.activeSeats(id)]);
+    if (!meeting) return c.json({ error: "Not found" }, 404);
+    if (!seats.length) return c.json({ error: "Add a seat first: there's nothing to save." }, 400);
+    if (seats.length > QUICK_START_MAX_SEATS)
+      return c.json({ error: `A quick start holds up to ${QUICK_START_MAX_SEATS} seats.` }, 400);
+    let models: ModelInfo[];
+    try {
+      models = await llm.listModels();
+    } catch {
+      return c.json({ error: "Couldn't reach llmgw to check the seats' models." }, 502);
+    }
+    const usable = models.filter((m) => m.available).map((m) => m.id);
+    const saved = await store.saveQuickStart(
+      c.get("person").id,
+      { name, when, ...meetingSetup(meeting, seats, usable) },
+      replace,
+    );
+    if (!saved) return c.json({ error: `You already have a quick start called "${name}".` }, 409);
+    return c.json(saved, 201);
+  });
+
+  app.delete("/quick-starts/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id) || !(await store.deleteQuickStart(id, c.get("person").id)))
+      return c.json({ error: "Not found" }, 404);
+    return c.body(null, 204);
+  });
 
   // The meeting brief (ADR 0015): standing context every seat always sees. Empty clears it.
   app.put("/meetings/:id/brief", uploadLimit, async (c) => {

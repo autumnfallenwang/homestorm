@@ -237,7 +237,7 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **Checked in a browser** on localhost (desktop and phone width) against the real llmgw
 - [x] **Deploy** (09c3771): migration 0013 ran, the web serves "Start from"
 - [ ] **Try a quick start on the cluster,** signed in through homeportal
-- [ ] **Later, if wanted:** "Save as quick start" from a meeting the chair has tuned by hand
+- [x] **"Save as quick start"** from a meeting the chair has tuned: below
 
 ### Page translation and browser errors, 2026-12-17 ([ADR 0024](adr/0024-page-translation-and-browser-errors.md))
 
@@ -251,6 +251,23 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
   screen and its report with the guard taken out
 - [x] **Deploy** (cb18375): the web serves the guard, the error screen and the reports
 - [ ] **A round on the cluster with Chrome's Translate on,** then a look for `client.error` lines
+
+### The chair's own quick starts, 2026-12-18 ([ADR 0025](adr/0025-the-chairs-own-quick-starts.md))
+
+- [x] **Save as quick start** under the room rules: seats and room rules under a name; the same name replaces it
+- [x] **New meeting → Yours:** start from one, leave seats out, delete it; migration 0015 adds `quick_starts`
+- [x] **Newest or exact, per seat:** a seat on its line's newest version follows the line, any other stays as chosen
+- [x] **Tested:** shared, the API with Postgres, the owner sweep, the preview; the whole flow in a browser, phone too
+- [ ] **Deploy**
+
+### Gemini seats, 2026-12-18 ([ADR 0002](adr/0002-llm-access-through-llmgw.md))
+
+- [x] **Gemini as a fourth source** (`owned_by: google`, llmgw 0.10.0): in Add seat with its allowance, its own color,
+  and its spend next to DeepSeek's; migration 0014 lets a seat have it
+- [x] **Thinking Off keeps Low's output room,** since most Gemini models can't stop thinking
+- [x] **Checked live:** all nine models, then a meeting with web tools, Python, an image, a poll and a wrap-up
+- [ ] **Deploy**
+- [ ] **Later, if wanted:** Gemini seats in the quick starts, after a trial
 
 ### Next, in order
 

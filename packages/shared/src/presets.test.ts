@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { maxOutputTokens } from "./budget.js";
-import { AddSeatInput, CreateMeetingInput } from "./domain.js";
+import { AddSeatInput, CreateMeetingInput, type Seat } from "./domain.js";
 import { lineModels, MODEL_LINES, type ModelLine } from "./model-lines.js";
 import {
   findPreset,
   MEETING_PRESETS,
   type MeetingPreset,
+  meetingSetup,
   PRESET_IDS,
   presetSeatCandidates,
   presetSeatLabel,
   presetSeatLines,
   resolvePreset,
+  SaveQuickStartInput,
+  sameNameQuickStart,
+  toSavedSeat,
 } from "./presets.js";
 import { LLMGW } from "./testing/llmgw-models.js";
 
@@ -223,5 +227,118 @@ describe("findPreset and presetSeatLabel", () => {
     const fast = { lines: ["claude-sonnet", "claude-haiku"], reasoningEffort: "off" } as const;
     expect(presetSeatLabel(fast)).toBe("Claude Sonnet");
     expect(presetSeatLines(fast)).toEqual(["Claude Sonnet", "Claude Haiku"]);
+  });
+});
+
+describe("the chair's own quick starts", () => {
+  const seat = (over: Partial<Seat> = {}): Seat => ({
+    id: "s1",
+    meetingId: "m1",
+    model: "claude-opus-5-5",
+    ownedBy: "anthropic",
+    displayName: "Claude Opus 5.5",
+    persona: null,
+    position: 0,
+    muted: false,
+    reasoningEffort: "low",
+    answerLength: null,
+    contextBudget: null,
+    webAccess: null,
+    codeAccess: null,
+    removedAt: null,
+    createdAt: "2026-12-18T00:00:00Z",
+    ...over,
+  });
+
+  it("follows the line for a seat on its newest version, and gets a newer one later", () => {
+    const saved = toSavedSeat(seat(), LLMGW);
+    expect(saved).toEqual({
+      lines: ["claude-opus"],
+      model: "claude-opus-5-5",
+      source: "anthropic",
+      reasoningEffort: "low",
+    });
+    const later = resolvePreset({ seats: [saved] }, [...LLMGW, "claude-opus-5-6"]);
+    expect(later.seats.map((s) => [s.model, s.displayName])).toEqual([
+      ["claude-opus-5-6", "Claude Opus 5.6"],
+    ]);
+  });
+
+  it("stays on exactly the model the chair chose when it isn't the newest, or has no line", () => {
+    for (const model of ["claude-opus-4-8", "gemini-3.1-pro-preview"]) {
+      const saved = toSavedSeat(seat({ model, displayName: "Elder" }), LLMGW);
+      expect(saved.lines).toEqual([]);
+      expect(resolvePreset({ seats: [saved] }, LLMGW).seats[0]?.model).toBe(model);
+      // Gone from the plans: not swapped for another.
+      const gone = resolvePreset(
+        { seats: [saved] },
+        LLMGW.filter((m) => m !== model),
+      );
+      expect(gone.seats).toEqual([]);
+      expect(gone.unseated[0]?.name).toBe("Elder");
+    }
+    expect(presetSeatLines(toSavedSeat(seat({ model: "claude-opus-4-8" }), LLMGW))).toEqual([
+      "Claude Opus 4.8",
+    ]);
+  });
+
+  it("keeps a name the chair gave, and drops one that only names the model", () => {
+    expect(toSavedSeat(seat({ displayName: "Claude Opus 5.5 (2)" }), LLMGW).name).toBeUndefined();
+    expect(toSavedSeat(seat({ displayName: "Skeptic" }), LLMGW).name).toBe("Skeptic");
+    expect(toSavedSeat(seat({ displayName: "Skeptic (2)" }), LLMGW).name).toBe("Skeptic (2)");
+  });
+
+  it("takes the room rules and the seats at the table in order, with every setting", () => {
+    const own = {
+      persona: "Doubt it.",
+      muted: true,
+      reasoningEffort: "high",
+      answerLength: "detailed",
+      contextBudget: "full",
+      webAccess: "must",
+      codeAccess: "off",
+    } as const;
+    const setup = meetingSetup(
+      { answerLength: "detailed", webAccess: "on", codeAccess: "off" },
+      [
+        seat({ id: "b", position: 2, displayName: "Judge", ...own }),
+        seat({ id: "gone", position: 1, removedAt: "2026-12-18T00:00:00Z" }),
+        seat({ id: "a", position: 0, model: "gpt-6-luna", displayName: "GPT-6 Luna" }),
+      ],
+      LLMGW,
+    );
+    expect(setup).toMatchObject({ answerLength: "detailed", webAccess: "on", codeAccess: "off" });
+    expect(setup.seats.map((s) => s.model)).toEqual(["gpt-6-luna", "claude-opus-5-5"]);
+    expect(setup.seats[1]).toMatchObject({ name: "Judge", ...own });
+  });
+
+  it("round-trips every built-in quick start: made into a meeting and saved, it makes the same one", () => {
+    for (const preset of MEETING_PRESETS) {
+      const made = resolvePreset(preset, LLMGW).seats;
+      const seats = made.map((s, position) =>
+        seat({
+          ...s.seat,
+          position,
+          model: s.model,
+          displayName: s.displayName,
+          persona: s.seat.persona ?? null,
+          contextBudget: s.seat.contextBudget ?? null,
+          webAccess: s.seat.webAccess ?? null,
+          muted: s.seat.muted ?? false,
+        }),
+      );
+      const again = resolvePreset(meetingSetup(preset, seats, LLMGW), LLMGW).seats;
+      expect(again.map((s) => [s.model, s.displayName, s.seat.persona, s.seat.muted])).toEqual(
+        made.map((s) => [s.model, s.displayName, s.seat.persona, s.seat.muted]),
+      );
+    }
+  });
+
+  it("matches names ignoring case and spaces, and is a valid choice in New meeting", () => {
+    expect(sameNameQuickStart(" big DECISION ", MEETING_PRESETS)?.id).toBe("big-decision");
+    expect(sameNameQuickStart("Other", MEETING_PRESETS)).toBeUndefined();
+    expect(SaveQuickStartInput.safeParse({ name: "  " }).success).toBe(false);
+    const id = "599e0c73-500a-401e-b219-e393a1cb9a39";
+    expect(CreateMeetingInput.safeParse({ title: "T", preset: { id } }).success).toBe(true);
   });
 });

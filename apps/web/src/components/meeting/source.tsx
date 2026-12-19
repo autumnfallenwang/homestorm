@@ -5,12 +5,14 @@ import { cn } from "@/lib/utils";
 const AVATAR: Record<Source, string> = {
   anthropic: "bg-src-claude",
   "openai-codex": "bg-src-gpt",
+  google: "bg-src-gemini",
   deepseek: "bg-src-deepseek",
 };
 
 const TAG: Record<Source, string> = {
   anthropic: "text-src-claude border-src-claude/30 bg-src-claude/5",
   "openai-codex": "text-src-gpt border-src-gpt/30 bg-src-gpt/5",
+  google: "text-src-gemini border-src-gemini/30 bg-src-gemini/5",
   deepseek: "text-src-deepseek border-src-deepseek/30 bg-src-deepseek/5",
 };
 
@@ -42,7 +44,7 @@ export function SeatAvatar({
   );
 }
 
-/** "Claude · subscription", "GPT · ChatGPT", "DeepSeek · prepaid". */
+/** "Claude · subscription", "GPT · ChatGPT", "Gemini · prepaid", "DeepSeek · prepaid". */
 export function SourceTag({ source, className }: { source: Source; className?: string }) {
   return (
     <span

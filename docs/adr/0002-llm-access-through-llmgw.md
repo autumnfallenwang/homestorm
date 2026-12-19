@@ -17,8 +17,11 @@ The chair needs to trust that each reply came from the model shown: no silent su
 - **Sources** (llmgw's `owned_by`):
   - `anthropic`: Claude, on the Claude subscription;
   - `openai-codex`: GPT, on the ChatGPT subscription;
+  - `google`: Gemini, on a prepaid API key (added 2026-12-18, llmgw 0.10.0);
   - `deepseek`: DeepSeek, on the prepaid API key.
-- **Excluded for now:** Ollama models, by the user's choice. Gemini isn't available.
+- **Gemini and DeepSeek cost real money per request,** so their cost shows on each message and in the header, per
+  source. Google has no API for the balance: llmgw estimates it, and homestorm shows it with a "≈".
+- **Excluded for now:** Ollama models, by the user's choice.
 - **Exact models only:** seats store the exact model ID (or `owned_by/model`). llmgw has no aliases and never falls
   back to another model. homestorm never retries on a *different* model either; retry always uses the same one.
 - **Each saved message records** the model ID, `owned_by`, token usage, `cost_usd` and llmgw's `req_id`. Any message

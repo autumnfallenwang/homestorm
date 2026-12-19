@@ -19,6 +19,10 @@ describe("prettyModelName", () => {
     ["gpt-6-luna", "GPT-6 Luna"],
     ["gpt-5.6-terra", "GPT-5.6 Terra"],
     ["gpt-6.1-sol", "GPT-6.1 Sol"],
+    ["gemini-4-carbon", "Gemini 4 Carbon"],
+    ["gemini-3.8-flash", "Gemini 3.8 Flash"],
+    ["gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite"],
+    ["gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview"],
     ["deepseek-v4-pro", "DeepSeek V4 Pro"],
     ["deepseek-flash", "DeepSeek Flash"],
     ["deepseek/deepseek-flash", "DeepSeek Flash"],
@@ -31,13 +35,15 @@ describe("sourceLabel", () => {
   it("labels each source in words", () => {
     expect(sourceLabel("anthropic")).toBe("Claude · subscription");
     expect(sourceLabel("openai-codex")).toBe("GPT · ChatGPT");
+    expect(sourceLabel("google")).toBe("Gemini · prepaid");
     expect(sourceLabel("deepseek")).toBe("DeepSeek · prepaid");
   });
 });
 
 describe("spendUsd", () => {
-  it("counts llmgw's cost as spend for DeepSeek only", () => {
+  it("counts llmgw's cost as spend for the prepaid sources only", () => {
     expect(spendUsd({ ownedBy: "deepseek", costUsd: 0.0123 })).toBe(0.0123);
+    expect(spendUsd({ ownedBy: "google", costUsd: 0.0451 })).toBe(0.0451);
     expect(spendUsd({ ownedBy: "deepseek", costUsd: null })).toBeNull();
     // The subscriptions' figure is a list-price equivalent, not money paid.
     expect(spendUsd({ ownedBy: "anthropic", costUsd: 0.0668 })).toBeNull();

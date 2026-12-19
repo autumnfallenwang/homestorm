@@ -7,7 +7,7 @@ import type { Poll } from "./poll.js";
 import { PresetChoice } from "./presets.js";
 
 /** llmgw's `owned_by` values homestorm seats can use (ADR 0002). Ollama is left out on purpose. */
-export const SOURCES = ["anthropic", "openai-codex", "deepseek"] as const;
+export const SOURCES = ["anthropic", "openai-codex", "google", "deepseek"] as const;
 export type Source = (typeof SOURCES)[number];
 
 /** How a chair message is sent: to everyone at once, everyone one after another, or nobody. */
@@ -490,7 +490,8 @@ export interface ModelInfo {
 /** llmgw `/v1/limits` `available`, as homestorm shows it. */
 export type Allowance =
   | { kind: "percent"; percentLeft: number; resetsAt: string | null; binding: string }
-  | { kind: "balance"; amount: number; currency: string }
+  /** `estimated`: llmgw worked it out, because the provider has no API for it (Gemini). */
+  | { kind: "balance"; amount: number; currency: string; estimated?: boolean }
   | { kind: "unlimited" }
   | { kind: "unavailable"; reason: string }
   | { kind: "unknown" };

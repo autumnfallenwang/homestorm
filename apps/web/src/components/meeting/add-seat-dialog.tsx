@@ -8,6 +8,7 @@ import {
   maxOutputTokens,
   prettyModelName,
   type ReasoningEffort,
+  SOURCES,
   type Source,
   seatNameClash,
   seatNameClashMessage,
@@ -47,10 +48,10 @@ import { useRoom } from "./room-context";
 import { SeatAvatar } from "./source";
 import { WebAccessSelect } from "./web-access-select";
 
-const SOURCE_ORDER: Source[] = ["anthropic", "openai-codex", "deepseek"];
 const SOURCE_TITLE: Record<Source, string> = {
   anthropic: "Claude subscription",
   "openai-codex": "ChatGPT subscription",
+  google: "Gemini prepaid",
   deepseek: "DeepSeek prepaid",
 };
 
@@ -89,7 +90,7 @@ export function AddSeatDialog({ compact = false }: { compact?: boolean }) {
       .filter((m) => !/-\d{8}$/.test(m.id))
       .filter((m) => !q || m.id.includes(q) || prettyModelName(m.id).toLowerCase().includes(q))
       .sort((a, b) => Number(b.available) - Number(a.available) || compareModels(a.id, b.id));
-    return SOURCE_ORDER.map((src) => ({
+    return SOURCES.map((src) => ({
       src,
       models: models.filter((m) => m.ownedBy === src),
     })).filter((g) => g.models.length);

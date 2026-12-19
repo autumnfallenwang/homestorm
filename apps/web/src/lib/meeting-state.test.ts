@@ -187,6 +187,13 @@ describe("format", () => {
       allowanceLine({ status: "ok", available: { kind: "balance", amount: 4.5, currency: "USD" } })
         .text,
     ).toBe("$4.50 left");
+    // Gemini: llmgw works its balance out, so it's shown as an estimate.
+    expect(
+      allowanceLine({
+        status: "ok",
+        available: { kind: "balance", amount: 4.5, currency: "USD", estimated: true },
+      }).text,
+    ).toBe("≈$4.50 left");
     expect(
       allowanceLine({ status: "unavailable", available: { kind: "unavailable", reason: "x" } })
         .text,
@@ -228,7 +235,7 @@ describe("format", () => {
     expect(seatStatus(seat, state([msg({ status: "done" })]), null)).toBe("Idle");
   });
 
-  it("totals tokens and DeepSeek spend", () => {
+  it("totals tokens, and the spend of each prepaid source", () => {
     const t = meetingTotals([
       msg({ usage: { promptTokens: 1, completionTokens: 1, totalTokens: 1000, estimated: true } }),
       msg({
@@ -237,8 +244,24 @@ describe("format", () => {
         usage: { promptTokens: 1, completionTokens: 1, totalTokens: 500, estimated: false },
       }),
     ]);
-    expect(t).toEqual({ tokens: 1500, estimated: true, deepseekUsd: 0.002 });
-    expect(meetingTotals([msg({})]).deepseekUsd).toBeNull();
+    expect(t).toEqual({
+      tokens: 1500,
+      estimated: true,
+      spend: [{ source: "deepseek", usd: 0.002 }],
+    });
+    expect(
+      meetingTotals([
+        msg({ ownedBy: "deepseek", costUsd: 0.25 }),
+        msg({ ownedBy: "google", costUsd: 0.5 }),
+        msg({ ownedBy: "google", costUsd: 0.25 }),
+        // A subscription's cost is a list-price equivalent, not money paid.
+        msg({ ownedBy: "anthropic", costUsd: 2 }),
+      ]).spend,
+    ).toEqual([
+      { source: "google", usd: 0.75 },
+      { source: "deepseek", usd: 0.25 },
+    ]);
+    expect(meetingTotals([msg({})]).spend).toEqual([]);
   });
 
   it("says where a chair message went", () => {
@@ -301,6 +324,29 @@ describe("format", () => {
       "gpt-6.1-sol",
       "gpt-6-luna",
       "gpt-5.6-luna",
+    ]);
+    // llmgw's Gemini models on 2026-12-18.
+    const gemini = [
+      "gemini-3-flash-preview",
+      "gemini-3.1-flash-lite",
+      "gemini-3.1-pro-preview",
+      "gemini-3.5-flash-lite",
+      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+    ];
+    expect(gemini.sort(compareModels)).toEqual([
+      "gemini-4-carbon",
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-3.1-pro-preview",
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3-flash-preview",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
     ]);
   });
 });

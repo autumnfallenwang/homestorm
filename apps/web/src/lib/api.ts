@@ -14,6 +14,8 @@ import type {
   PollInput,
   PresetChoice,
   Round,
+  SavedQuickStart,
+  SaveQuickStartInput,
   Seat,
   SendActionInput,
   Source,
@@ -120,6 +122,11 @@ export const api = {
   updateMeeting: (id: string, patch: UpdateMeetingInput) =>
     request<Meeting>("PATCH", `/api/meetings/${id}`, patch),
   deleteMeeting: (id: string) => request<void>("DELETE", `/api/meetings/${id}`),
+  /** The quick starts the chair saved (ADR 0025). */
+  listQuickStarts: () => request<SavedQuickStart[]>("GET", "/api/quick-starts"),
+  saveQuickStart: (meetingId: string, input: SaveQuickStartInput) =>
+    request<SavedQuickStart>("POST", `/api/meetings/${meetingId}/quick-start`, input),
+  deleteQuickStart: (id: string) => request<void>("DELETE", `/api/quick-starts/${id}`),
   listModels: () => request<ModelsResponse>("GET", "/api/models"),
   limits: (id: string) =>
     request<Record<string, Limits | null>>("GET", `/api/meetings/${id}/limits`),

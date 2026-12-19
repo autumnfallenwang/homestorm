@@ -87,6 +87,31 @@ describe("presetSeatRows", () => {
   });
 });
 
+describe("a saved quick start's rows", () => {
+  it("keeps a pinned seat on its own model, and says so", () => {
+    const seats = [
+      {
+        lines: [],
+        model: "gemini-3.1-pro-preview",
+        source: "google" as const,
+        name: "Elder",
+        reasoningEffort: "low" as const,
+      },
+    ];
+    const [row] = presetSeatRows({ seats }, [model("gemini-3.1-pro-preview")]);
+    expect(row).toMatchObject({
+      name: "Elder",
+      model: "gemini-3.1-pro-preview",
+      source: "google",
+      settings: ["always this model"],
+    });
+    expect(presetSeatRows({ seats }, [model("claude-opus-5-5")])[0]).toMatchObject({
+      model: null,
+      lines: ["Gemini 3.1 Pro Preview"],
+    });
+  });
+});
+
 describe("presetSeatSettings", () => {
   it("says what differs from the defaults, in the seat card's words", () => {
     expect(

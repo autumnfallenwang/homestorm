@@ -53,7 +53,7 @@ seats, and the steps for running it.** The research and the trial behind them ar
 
 - **Templates the chair saves from a meeting** ("Save as quick start"). A good next step, but it needs a table and a
   manage screen, and it doesn't help until someone has built a good meeting by hand. The built-in eight carry what the
-  real meetings taught; saving your own can follow.
+  real meetings taught; saving your own can follow. *Built 2026-12-18: [ADR 0025](0025-the-chairs-own-quick-starts.md).*
 - **One model per seat, no list.** Rejected: a plan change would leave quick starts that can't be made.
 - **Fixed model IDs, best first.** The first version did this. Rejected on review: each new version (Fable 5.3,
   GPT-6.4) would need a code change and a deploy before any quick start used it, and a retired ID would quietly drop

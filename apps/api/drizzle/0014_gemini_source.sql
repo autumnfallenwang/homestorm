@@ -1,0 +1,2 @@
+ALTER TABLE "seats" DROP CONSTRAINT "seats_owned_by_valid";--> statement-breakpoint
+ALTER TABLE "seats" ADD CONSTRAINT "seats_owned_by_valid" CHECK ("seats"."owned_by" IN ('anthropic', 'openai-codex', 'google', 'deepseek'));

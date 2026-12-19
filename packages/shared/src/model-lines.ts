@@ -13,6 +13,11 @@ export const MODEL_LINES = {
   "gpt-sol": { name: "GPT Sol", source: "openai-codex" },
   "gpt-terra": { name: "GPT Terra", source: "openai-codex" },
   "gpt-luna": { name: "GPT Luna", source: "openai-codex" },
+  "gemini-carbon": { name: "Gemini Carbon", source: "google" },
+  "gemini-neon": { name: "Gemini Neon", source: "google" },
+  "gemini-hydrogen": { name: "Gemini Hydrogen", source: "google" },
+  "gemini-flash": { name: "Gemini Flash", source: "google" },
+  "gemini-flash-lite": { name: "Gemini Flash Lite", source: "google" },
   "deepseek-pro": { name: "DeepSeek Pro", source: "deepseek" },
   "deepseek-flash": { name: "DeepSeek Flash", source: "deepseek" },
 } as const satisfies Record<string, { name: string; source: Source }>;
@@ -23,6 +28,7 @@ export type ModelLine = keyof typeof MODEL_LINES;
 // for the newest version.
 const CLAUDE = /^claude-(fable|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?$/;
 const GPT = /^gpt-(\d{1,2})(?:\.(\d{1,2}))?-(astra|sol|terra|luna)$/;
+const GEMINI = /^gemini-(\d{1,2})(?:\.(\d{1,2}))?-(carbon|neon|hydrogen|flash|flash-lite)$/;
 // deepseek-flash has no version: it counts as older than any versioned Flash.
 const DEEPSEEK = /^deepseek-(?:v(\d{1,2})(?:\.(\d{1,2}))?-)?(pro|flash)$/;
 
@@ -32,6 +38,8 @@ export function modelLineOf(id: string): { line: ModelLine; version: number[] } 
   if (m) return { line: `claude-${m[1]}` as ModelLine, version: numbers(m[2], m[3]) };
   m = GPT.exec(id);
   if (m) return { line: `gpt-${m[3]}` as ModelLine, version: numbers(m[1], m[2]) };
+  m = GEMINI.exec(id);
+  if (m) return { line: `gemini-${m[3]}` as ModelLine, version: numbers(m[1], m[2]) };
   m = DEEPSEEK.exec(id);
   if (m) return { line: `deepseek-${m[3]}` as ModelLine, version: numbers(m[1], m[2]) };
   return null;

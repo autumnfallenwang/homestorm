@@ -15,8 +15,8 @@ export default function HomePage() {
           Brainstorm with several AI models at once
         </h1>
         <p className="text-sm text-muted-foreground">
-          Start a meeting, seat Claude, GPT and DeepSeek around the table, and ask your question.
-          You're the chair: seats speak only when you give them the floor.
+          Start a meeting, seat Claude, GPT, Gemini and DeepSeek around the table, and ask your
+          question. You're the chair: seats speak only when you give them the floor.
         </p>
         <NewMeetingDialog>
           <Button>

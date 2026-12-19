@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceFamily } from "@homestorm/shared";
 import {
   ChartBarBig,
   Download,
@@ -10,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMeetings } from "@/components/shell/meetings-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,12 +127,14 @@ export function MeetingHeader({
               </span>
             </>
           )}
-          {totals.deepseekUsd !== null && (
-            <>
+          {totals.spend.map(({ source, usd }) => (
+            <Fragment key={source}>
               <span aria-hidden>·</span>
-              <span>DeepSeek ${totals.deepseekUsd.toFixed(4)}</span>
-            </>
-          )}
+              <span>
+                {sourceFamily(source)} ${usd.toFixed(4)}
+              </span>
+            </Fragment>
+          ))}
         </p>
       </div>
       <BriefButton shown={briefShown} onToggle={onToggleBrief} />

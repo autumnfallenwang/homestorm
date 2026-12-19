@@ -1,16 +1,22 @@
 // Quick starts (ADR 0023): ready-made meetings for the situations that come up most, so a meeting starts with its
 // room rules and seats in one step. Fixed in code, like the intro templates (ADR 0013). The research behind each one,
 // and the live trial that tuned it, is in docs/quick-starts.md.
+//
+// The chair can also save a meeting's room rules and seats as a quick start of their own (ADR 0025). Those live in the
+// database, one list per person, and are made into meetings by the same code.
 
 import { z } from "zod";
 import type {
   AnswerLength,
   CodeAccess,
   ContextBudget,
+  Meeting,
   ReasoningEffort,
+  Seat,
+  Source,
   WebAccess,
 } from "./domain.js";
-import { lineModels, MODEL_LINES, type ModelLine } from "./model-lines.js";
+import { lineModels, MODEL_LINES, type ModelLine, modelLineOf } from "./model-lines.js";
 import { prettyModelName, uniqueSeatName } from "./names.js";
 
 export const PRESET_IDS = [
@@ -30,9 +36,11 @@ export interface PresetSeat {
    * Model lines, best first. When the meeting is made the seat gets the newest version of the first line that has
    * one on the current plans; after that it always uses exactly that model (ADR 0002). Lines, not model IDs, so a
    * new version is used the day llmgw lists it; more than one, because plans change and on a smaller ChatGPT plan
-   * only some GPT models work.
+   * only some GPT models work. Empty only on a saved seat kept on one exact `model`.
    */
   lines: readonly ModelLine[];
+  /** A saved seat's model: the one it uses, always, when it has no lines. */
+  model?: string;
   /** The seat's name; omitted, the model's own ("Claude Sonnet 5.5"). */
   name?: string;
   persona?: string;
@@ -49,19 +57,25 @@ export interface PresetSeat {
   muted?: boolean;
 }
 
-export interface MeetingPreset {
-  id: PresetId;
+/** What every quick start has, built in or saved: enough to make the meeting. */
+export interface QuickStart {
+  id: string;
   name: string;
-  /** When to pick it, in one line. */
+  /** When to pick it, in one line. Empty on a saved one without a note. */
   when: string;
-  /** How fast a round is and how much allowance it takes, in a few words. */
-  pace: string;
-  /** A title for the New meeting dialog's placeholder. */
-  titleExample: string;
   answerLength: AnswerLength;
   webAccess: WebAccess;
   codeAccess: CodeAccess;
   seats: readonly PresetSeat[];
+}
+
+/** A built-in quick start. */
+export interface MeetingPreset extends QuickStart {
+  id: PresetId;
+  /** How fast a round is and how much allowance it takes, in a few words. */
+  pace: string;
+  /** A title for the New meeting dialog's placeholder. */
+  titleExample: string;
   /** How to run the meeting, in the UI's words. Shown in the empty meeting. */
   steps: readonly string[];
 }
@@ -359,6 +373,7 @@ export interface ResolvedPreset {
 /** The models a seat could get among `ids`, in the order it would take them: line by line, newest first. */
 export function presetSeatCandidates(seat: PresetSeat, ids: Iterable<string>): string[] {
   const list = [...ids];
+  if (!seat.lines.length) return list.filter((id) => id === seat.model);
   return seat.lines.flatMap((line) => lineModels(line, list));
 }
 
@@ -368,7 +383,7 @@ export function presetSeatCandidates(seat: PresetSeat, ids: Iterable<string>): s
  * unique the way Add seat does it.
  */
 export function resolvePreset(
-  preset: MeetingPreset,
+  preset: Pick<QuickStart, "seats">,
   usable: Iterable<string>,
   leaveOut: readonly number[] = [],
 ): ResolvedPreset {
@@ -397,14 +412,101 @@ export function presetSeatLabel(seat: PresetSeat): string {
   return seat.name ?? presetSeatLines(seat)[0] ?? "";
 }
 
-/** A seat's lines by name: ["Claude Sonnet", "Claude Haiku"]. */
+/** A seat's lines by name: ["Claude Sonnet", "Claude Haiku"]. On one exact model, that model's name. */
 export function presetSeatLines(seat: PresetSeat): string[] {
+  if (!seat.lines.length) return seat.model ? [prettyModelName(seat.model)] : [];
   return seat.lines.map((line) => MODEL_LINES[line].name);
+}
+
+// ── The chair's own quick starts (ADR 0025) ─────────────────────────────────
+
+export const QUICK_START_NAME_MAX = 60;
+export const QUICK_START_WHEN_MAX = 140;
+/** As many as New meeting can leave out, and a message can be sent to. */
+export const QUICK_START_MAX_SEATS = 20;
+
+export interface SavedSeat extends PresetSeat {
+  /** The model the seat had when it was saved. */
+  model: string;
+  source: Source;
+}
+
+/** A meeting's room rules and seats, saved by the chair under a name. Only they see it. */
+export interface SavedQuickStart extends QuickStart {
+  seats: SavedSeat[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What "Save as quick start" sends; the API reads the seats and room rules from the meeting itself. */
+export const SaveQuickStartInput = z.object({
+  name: z.string().trim().min(1).max(QUICK_START_NAME_MAX),
+  /** When to pick it, in one line. */
+  when: z.string().trim().max(QUICK_START_WHEN_MAX).default(""),
+  /** Replace the chair's quick start of the same name. Without it, a taken name is refused. */
+  replace: z.boolean().default(false),
+});
+export type SaveQuickStartInput = z.input<typeof SaveQuickStartInput>;
+
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** The quick start that already has this name, ignoring case. */
+export function sameNameQuickStart<T extends { name: string }>(
+  name: string,
+  list: readonly T[],
+): T | undefined {
+  return list.find((q) => nameKey(q.name) === nameKey(name));
+}
+
+/**
+ * A meeting's seat as a quick start keeps it. `usable` is llmgw's models on the plans now.
+ *
+ * - On the newest version of its line, it follows the line, so a newer version is used once there is one. On any
+ *   other model the chair chose that one, so it stays on exactly it.
+ * - Named after its model ("Claude Opus 5.5", "Claude Opus 5.5 (2)"), it's saved without a name and gets the new
+ *   model's. A name the chair gave stays.
+ */
+export function toSavedSeat(seat: Seat, usable: Iterable<string>): SavedSeat {
+  const line = modelLineOf(seat.model)?.line;
+  const newest = line && lineModels(line, usable)[0] === seat.model;
+  const ownName = seat.displayName.replace(/ \(\d+\)$/, "") !== prettyModelName(seat.model);
+  return {
+    lines: newest ? [line] : [],
+    model: seat.model,
+    source: seat.ownedBy,
+    ...(ownName ? { name: seat.displayName } : {}),
+    ...(seat.persona ? { persona: seat.persona } : {}),
+    reasoningEffort: seat.reasoningEffort,
+    ...(seat.answerLength ? { answerLength: seat.answerLength } : {}),
+    ...(seat.contextBudget ? { contextBudget: seat.contextBudget } : {}),
+    ...(seat.webAccess ? { webAccess: seat.webAccess } : {}),
+    ...(seat.codeAccess ? { codeAccess: seat.codeAccess } : {}),
+    ...(seat.muted ? { muted: true } : {}),
+  };
+}
+
+/** A meeting's setup, ready to save: its room rules and the seats at the table, in their order. */
+export function meetingSetup(
+  meeting: Pick<Meeting, "answerLength" | "webAccess" | "codeAccess">,
+  seats: readonly Seat[],
+  usable: Iterable<string>,
+): Pick<SavedQuickStart, "answerLength" | "webAccess" | "codeAccess" | "seats"> {
+  const ids = [...usable];
+  return {
+    answerLength: meeting.answerLength,
+    webAccess: meeting.webAccess,
+    codeAccess: meeting.codeAccess,
+    seats: seats
+      .filter((s) => !s.removedAt)
+      .sort((a, b) => a.position - b.position)
+      .map((s) => toSavedSeat(s, ids)),
+  };
 }
 
 /** What New meeting sends to start from a quick start. */
 export const PresetChoice = z.object({
-  id: z.enum(PRESET_IDS),
+  /** A built-in one, or the ID of one the chair saved. */
+  id: z.union([z.enum(PRESET_IDS), z.string().uuid()]),
   /** Indexes of the preset's seats to leave out. */
   leaveOut: z.array(z.number().int().min(0).max(19)).max(20).default([]),
 });

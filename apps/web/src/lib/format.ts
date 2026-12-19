@@ -6,6 +6,8 @@ import {
   type Message,
   type Round,
   type Seat,
+  SOURCES,
+  type Source,
   spendUsd,
 } from "@homestorm/shared";
 
@@ -37,7 +39,7 @@ export function allowanceLine(limits: Limits | null | undefined, now = new Date(
     }
     case "balance":
       return {
-        text: `${a.currency === "USD" ? "$" : ""}${a.amount.toFixed(2)}${a.currency === "USD" ? "" : ` ${a.currency}`} left`,
+        text: `${a.estimated ? "≈" : ""}${a.currency === "USD" ? "$" : ""}${a.amount.toFixed(2)}${a.currency === "USD" ? "" : ` ${a.currency}`} left`,
         percent: null,
         tone: limits.status === "exhausted" ? "bad" : a.amount < 1 ? "warn" : "ok",
       };
@@ -114,23 +116,27 @@ export function meetingStatus(state: MeetingState): string | null {
 export interface MeetingTotals {
   tokens: number;
   estimated: boolean;
-  /** DeepSeek spend as llmgw reported it; null when it reported none. */
-  deepseekUsd: number | null;
+  /** Real money per prepaid source (Gemini, DeepSeek), as llmgw reported it; a source with none is left out. */
+  spend: { source: Source; usd: number }[];
 }
 
 export function meetingTotals(messages: Message[]): MeetingTotals {
   let tokens = 0;
   let estimated = false;
-  let usd: number | null = null;
+  const spent = new Map<Source, number>();
   for (const m of messages) {
     if (m.usage) {
       tokens += m.usage.totalTokens;
       estimated ||= m.usage.estimated;
     }
     const spend = spendUsd(m);
-    if (spend !== null) usd = (usd ?? 0) + spend;
+    if (spend !== null && m.ownedBy) spent.set(m.ownedBy, (spent.get(m.ownedBy) ?? 0) + spend);
   }
-  return { tokens, estimated, deepseekUsd: usd };
+  const spend = SOURCES.flatMap((source) => {
+    const usd = spent.get(source);
+    return usd === undefined ? [] : [{ source, usd }];
+  });
+  return { tokens, estimated, spend };
 }
 
 /** "3 of 3 answered" for a round box. */
@@ -202,13 +208,19 @@ export function plainText(markdown: string): string {
     .trim();
 }
 
-const TIER = ["fable", "opus", "sonnet", "haiku", "sol", "luna", "terra", "astra", "pro", "flash"];
+// Compared only within a source. "lite" comes last, so Flash Lite sorts after Flash.
+const TIER = [
+  ...["fable", "opus", "sonnet", "haiku"],
+  ...["sol", "luna", "terra", "astra"],
+  ...["carbon", "neon", "hydrogen"],
+  ...["pro", "flash", "lite"],
+];
 
 /** Models in the add-seat list: strongest family first, then newest version first. */
 export function compareModels(a: string, b: string): number {
   const tier = (id: string) => {
-    const i = TIER.findIndex((t) => id.split(/[-/]/).includes(t));
-    return i < 0 ? TIER.length : i;
+    const words = id.split(/[-/]/);
+    return TIER.reduce((found, t, i) => (words.includes(t) ? i : found), TIER.length);
   };
   const version = (id: string) => {
     const parts = id.replace(/^[a-z]+[-/]/, "").match(/\d+(?:[.-]\d+)?/);

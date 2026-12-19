@@ -40,9 +40,10 @@ html {
   --brand-foreground: oklch(0.985 0 0);
   --brand-soft: oklch(0.97 0.014 254.604);
 
-  /* Source avatar colors: Claude orange, GPT teal, DeepSeek blue. */
+  /* Source avatar colors: Claude orange, GPT teal, Gemini magenta, DeepSeek blue. */
   --src-claude: oklch(0.646 0.172 41.1);
   --src-gpt: oklch(0.6 0.118 184.7);
+  --src-gemini: oklch(0.592 0.2 340);
   --src-deepseek: oklch(0.488 0.217 264.4);
 
   --warn: oklch(0.666 0.179 58.318);
@@ -325,6 +326,7 @@ html {
   --color-brand-soft: var(--brand-soft);
   --color-src-claude: var(--src-claude);
   --color-src-gpt: var(--src-gpt);
+  --color-src-gemini: var(--src-gemini);
   --color-src-deepseek: var(--src-deepseek);
   --color-warn: var(--warn);
   --color-ok: var(--ok);
