@@ -258,7 +258,7 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
 - [x] **New meeting → Yours:** start from one, leave seats out, delete it; migration 0015 adds `quick_starts`
 - [x] **Newest or exact, per seat:** a seat on its line's newest version follows the line, any other stays as chosen
 - [x] **Tested:** shared, the API with Postgres, the owner sweep, the preview; the whole flow in a browser, phone too
-- [ ] **Deploy**
+- [x] **Deploy** (661ba9d)
 
 ### Gemini seats, 2026-12-18 ([ADR 0002](adr/0002-llm-access-through-llmgw.md))
 
@@ -266,7 +266,7 @@ Decided in [ADR 0014](adr/0014-tools-through-mcpgw.md): tools come from **mcpgw*
   and its spend next to DeepSeek's; migration 0014 lets a seat have it
 - [x] **Thinking Off keeps Low's output room,** since most Gemini models can't stop thinking
 - [x] **Checked live:** all nine models, then a meeting with web tools, Python, an image, a poll and a wrap-up
-- [ ] **Deploy**
+- [x] **Deploy** (661ba9d)
 - [ ] **Later, if wanted:** Gemini seats in the quick starts, after a trial
 
 ### Next, in order

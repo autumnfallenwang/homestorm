@@ -27,6 +27,9 @@ A dated log of what was done and decided, newest first. The plan and milestone s
     corrected Flash Lite's rounding, an image read right by all, a poll with every answer parsed, and a wrap-up.
   - **Not changed:** the quick starts, which were tuned with three families.
 
+- **Both deployed** as 661ba9d: CI green, both images rolled out, migrations 0014 and 0015 ran, the 13 meetings
+  untouched, and the served web has both.
+
 ## 2026-12-17
 
 - **Page translation took the page down** ([ADR 0024](adr/0024-page-translation-and-browser-errors.md)). During
